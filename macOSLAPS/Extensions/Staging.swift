@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-11-10
- Updated:   2026-11-17
+ Updated:   2026-11-28
 
  Purpose:
      Staged rotation: the MDM gets the next password before the account
@@ -31,6 +31,9 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-11-28   joshua    The InventoryHook runs once when it just
+                        claude    collected the staged password that is then
+                                  applied (it ran twice).
  4.0.0     2026-11-17   joshua    pending() returns a KeychainItem.
                         claude
  4.0.0     2026-11-11   joshua    New file. Never stages in device mode.
@@ -121,6 +124,10 @@ enum Staging {
 
     static var interruptedApply : Bool { RunState.value("applying") == "yes" }
 
+    /// Set when this run's InventoryHook collected the pending password: the MDM has
+    /// it already, so the hook isn't run again after applying it.
+    static var collectedThisRun = false
+
     /// Runs the InventoryHook after staging; if it ran inventory successfully and that
     /// inventory exported the pending password, the pending password counts as confirmed.
     static func runHookAndCheck() {
@@ -129,6 +136,7 @@ enum Staging {
         let succeeded = InventoryHook.run(reason: "staging a new password")
         if succeeded && trusted && exports > before {
             RunState.set(["pendingHookConfirmed": "yes"])
+            collectedThisRun = true
             laps_log.print("The inventory hook collected the pending password.", .info)
         }
     }

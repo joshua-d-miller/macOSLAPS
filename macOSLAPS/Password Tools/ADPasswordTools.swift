@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2017-06-13
- Updated:   2026-11-22
+ Updated:   2026-11-28
 
  Purpose:
      Reads and writes the password and its expiration in Active Directory,
@@ -16,6 +16,9 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-11-28   joshua    The InventoryHook runs once when it just
+                        claude    collected the staged password that is then
+                                  applied (it ran twice).
  4.0.0     2026-11-22   joshua    The writability check and fallback go
                         claude    through Writability.ensure (unit-tested).
                                   When Open Directory can't reach AD, the
@@ -246,7 +249,11 @@ public class ADTools: NSObject {
         RunState.record("rotated")
         RunState.noteVerified(true, created: KeychainService.current?.created)
         LocalTools.removeAdminKeychainIfEnabled(record: local_admin_record)
-        InventoryHook.run(reason: "password change")
+        if Staging.collectedThisRun {
+            laps_log.print("The InventoryHook already collected this password in this run; not running it again.", .info)
+        } else {
+            InventoryHook.run(reason: "password change")
+        }
     }
     /// Writes the new password and expiration to every attribute the ADSchema uses.
     /// Returns 0 on success, 1 if a legacy attribute failed, 2 if a Windows LAPS one failed.

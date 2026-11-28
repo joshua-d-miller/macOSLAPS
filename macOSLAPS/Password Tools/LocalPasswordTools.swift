@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2017-06-13
- Updated:   2026-11-17
+ Updated:   2026-11-28
 
  Purpose:
      Changes the local admin's password. Rotation is done in a fixed order
@@ -19,6 +19,9 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-11-28   joshua    The InventoryHook runs once when it just
+                        claude    collected the staged password that is then
+                                  applied (it ran twice).
  4.0.0     2026-11-17   joshua    get_expiration_date returns a date;
                         claude    KeychainItem.
  4.0.0     2026-11-12   joshua    Fixed rotation order with revert; secureToken
@@ -239,6 +242,10 @@ class LocalTools: NSObject {
         RunState.record("rotated")
         RunState.noteVerified(true, created: KeychainService.current?.created)
         removeAdminKeychainIfEnabled(record: record)
-        InventoryHook.run(reason: "password change")
+        if Staging.collectedThisRun {
+            laps_log.print("The InventoryHook already collected this password in this run; not running it again.", .info)
+        } else {
+            InventoryHook.run(reason: "password change")
+        }
     }
 }

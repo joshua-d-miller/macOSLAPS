@@ -6,7 +6,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-11-08
- Updated:   2026-11-22
+ Updated:   2026-11-28
 
  Purpose:
      macOSLAPS smoke test for GitHub-hosted macOS runners. Exercises the
@@ -24,6 +24,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-11-28   joshua    The hook that collects and confirms the
+                        claude    staged password runs once per rotation.
  4.0.0     2026-11-22   joshua    -getPassword needs AllowRead too. CI can't
                         claude    install a real profile (a hand-written
                                   managed plist isn't honored), so get_pw
@@ -624,9 +626,10 @@ dscl . -authonly "$ACCT" "$BEFORE" >/dev/null 2>&1 && fail "previous password st
 "$LAPS" -escrow 2>/dev/null | python3 -c 'import json,sys; d=json.load(sys.stdin); assert "pending" not in d, d' && pass "-escrow has no pending field when nothing is staged" || fail "-escrow still shows pending"
 
 # A hook that collects inventory confirms immediately (applied in the same run).
-rm -f /tmp/laps-collected.json
+rm -f /tmp/laps-collected.json /tmp/laps-hook-runs
 cat > /tmp/laps-collect.sh <<HOOK
 #!/bin/sh
+echo run >> /tmp/laps-hook-runs
 out=\$("$LAPS" -escrow 2>/dev/null)
 case "\$out" in *'"pending"'*) printf '%s' "\$out" > /tmp/laps-collected.json ;; esac
 HOOK
@@ -640,6 +643,8 @@ AFTER=$(get_pw)
 COLLECTED=$(python3 -c 'import json; print(json.load(open("/tmp/laps-collected.json"))["pending"])' 2>/dev/null)
 [ "$AFTER" != "$BEFORE" ] && [ "$AFTER" = "$COLLECTED" ] && dscl . -authonly "$ACCT" "$AFTER" >/dev/null 2>&1 \
     && pass "hook collected the pending password; applied in the same run" || fail "hook confirmation (before/after/collected differ unexpectedly)"
+[ "$(wc -l < /tmp/laps-hook-runs 2>/dev/null | tr -d ' ')" = "1" ] && pass "the hook ran once (not again after applying what it collected)" \
+    || fail "the hook ran $(wc -l < /tmp/laps-hook-runs 2>/dev/null | tr -d ' ') time(s); expected 1"
 defaults write "$DOMAIN" InventoryHook -string ""
 defaults delete "$DOMAIN" InventoryHookConfirms
 
