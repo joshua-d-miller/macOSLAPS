@@ -91,7 +91,20 @@ jobs:
           # A one-off suite must not replace the baseline on Security.
           upload: ${{ inputs.queries && 'never' || 'always' }}
 
-      # The findings as a file, readable without access to Security.
+      # The findings as a list in the log and the run's summary, and as a
+      # file, readable without access to Security.
+      - name: List findings
+        if: always()
+        run: |
+          shopt -s nullglob
+          for f in sarif/*.sarif; do
+            jq -r '.runs[].results[] |
+              "- \(.ruleId) (\(.level // "warning")): " +
+              "\(.locations[0].physicalLocation.artifactLocation.uri):" +
+              "\(.locations[0].physicalLocation.region.startLine // 0) " +
+              "\(.message.text | split("\n")[0])"' "$f"
+          done | tee -a "$GITHUB_STEP_SUMMARY"
+
       - uses: actions/upload-artifact@v7
         if: always()
         with:
