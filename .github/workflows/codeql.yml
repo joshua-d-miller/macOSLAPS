@@ -24,6 +24,13 @@ on:
   schedule:
     - cron: '17 9 * * 3'
   workflow_dispatch:
+    inputs:
+      queries:
+        description: >-
+          Query suite for a one-off run (e.g. security-and-quality). Its
+          results are only saved as the run's artifact, not uploaded.
+        required: false
+        default: ''
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -61,7 +68,7 @@ jobs:
           build-mode: ${{ matrix.build-mode }}
           # The standard security checks plus the extended set: more
           # findings, a few of them less certain.
-          queries: security-extended
+          queries: ${{ inputs.queries || 'security-extended' }}
 
       - name: Build for analysis
         if: matrix.language == 'swift'
@@ -80,3 +87,14 @@ jobs:
       - uses: github/codeql-action/analyze@v4
         with:
           category: /language:${{ matrix.language }}
+          output: sarif
+          # A one-off suite must not replace the baseline on Security.
+          upload: ${{ inputs.queries && 'never' || 'always' }}
+
+      # The findings as a file, readable without access to Security.
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: codeql-${{ matrix.language }}
+          path: sarif
+          if-no-files-found: ignore
