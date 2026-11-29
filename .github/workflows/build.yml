@@ -617,7 +617,7 @@ jobs:
         run: 'echo "::notice::AD stage 2 skipped: no TS_OAUTH_CLIENT_ID secret"'
       - uses: actions/checkout@v7
         if: env.HAS_TS == 'true'
-      - uses: tailscale/github-action@v4
+      - uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
         if: env.HAS_TS == 'true'
         with:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
@@ -671,7 +671,7 @@ jobs:
         run: 'echo "::notice::RODC skipped: no TS_OAUTH_CLIENT_ID secret"'
       - uses: actions/checkout@v7
         if: env.HAS_TS == 'true'
-      - uses: tailscale/github-action@v4
+      - uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
         if: env.HAS_TS == 'true'
         with:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
@@ -741,7 +741,7 @@ jobs:
         with:
           name: macOSLAPS-${{ needs.build.outputs.version }}
           path: artifact
-      - uses: tailscale/github-action@v4
+      - uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
         if: env.HAS_TS == 'true'
         with:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
