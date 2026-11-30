@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2017-06-13
- Updated:   2026-11-22
+ Updated:   2026-11-30
 
  Purpose:
      The macOSLAPS command. Reads the arguments, moves a password stored
@@ -21,6 +21,9 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-11-30   joshua    SecretOutput writes the passwords people ask
+                        claude    for (-read, -reveal, -escrow);
+                                  KeychainService.save.
  4.0.0     2026-11-22   joshua    -read and -newPassword run only in
                         claude    plaintext escrow, when the MDM's profile
                                   sets AllowRead / AllowNewPassword (exit 78
@@ -113,6 +116,16 @@ func argumentValue(after flag: String) -> String? {
           !knownArguments.contains(canonicalArgument(raw[i + 1])) else { return nil }
     return raw[i + 1]
 }
+/// Shows a password the person running the command asked for (-read, -reveal,
+/// -escrow): the one place macOSLAPS prints a secret. It goes straight to stdout,
+/// never to the log. stdout is flushed first so it stays in order with print().
+enum SecretOutput {
+    static func write(_ line: String) {
+        fflush(stdout)
+        FileHandle.standardOutput.write(Data((line + "\n").utf8))
+    }
+}
+
 /// A secret (a reveal code, a FirstPass) read without ever being on the command line,
 /// where any process could see it: a prompt that doesn't echo when run in Terminal,
 /// otherwise one line from standard input (printf '%s\n' "$code" | macOSLAPS -reveal).
@@ -252,9 +265,8 @@ func initializeWithoutRotating() -> Never {
         laps_log.print("The FirstPass value is not the current password for \(Constants.local_admin). Nothing was stored.", .error)
         exit(1)
     }
-    let status = KeychainService.savePassword(service: KeychainNames.current, account: Constants.local_admin, data: Constants.first_password)
-    guard status == noErr else {
-        laps_log.print("Unable to store the password in the keychain (OSStatus \(status)).", .error)
+    guard KeychainService.save(service: KeychainNames.current, account: Constants.local_admin, value: Constants.first_password) else {
+        laps_log.print("Unable to store the password in the keychain.", .error)
         exit(1)
     }
     if Constants.method == "AD" {
@@ -290,7 +302,7 @@ func requireAllowed(_ key: String, for command: String, because reason: String) 
         laps_log.print("\(command) isn't available in device mode: the password is only shown at the Mac with a reveal code (macOSLAPS -reveal, or the app).", .error)
         exit(78)
     }
-    if Escrow.certificateConfig().configured {
+    if Escrow.recipientConfig().configured {
         laps_log.print("\(command) isn't available with EscrowCertificates set: the password only leaves macOSLAPS encrypted. Use -escrow and decrypt it with your private key.", .error)
         exit(78)
     }
@@ -316,7 +328,7 @@ func readForScripts() -> Never {
         laps_log.print("The stored password doesn't work for \(Constants.local_admin) right now. Nothing was printed; see macOSLAPS -status -v.", .error)
         exit(1)
     }
-    print(stored.password)
+    SecretOutput.write(stored.password)
     exit(0)
 }
 
@@ -359,9 +371,8 @@ func rotateOrStage(due: Bool, finishInterrupted: (String) -> Void, apply: (Strin
         let record = LocalTools.connect()
         if (try? record.verifyPassword(pending.password)) != nil {
             laps_log.print("Finishing a rotation that was interrupted after the account was changed.", .warn)
-            let status = KeychainService.savePassword(service: KeychainNames.current, account: Constants.local_admin, data: pending.password)
-            guard status == noErr else {
-                laps_log.print("Unable to store the password while finishing the interrupted rotation (OSStatus \(status)).", .error)
+            guard KeychainService.save(service: KeychainNames.current, account: Constants.local_admin, value: pending.password) else {
+                laps_log.print("Unable to store the password while finishing the interrupted rotation.", .error)
                 exit(1)
             }
             finishInterrupted(pending.password)

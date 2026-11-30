@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-11-11
- Updated:   2026-11-17
+ Updated:   2026-11-30
 
  Purpose:
      Moves the password stored by macOSLAPS 3.x / 4.0.0 (845) to the 4.0
@@ -34,6 +34,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-11-30   joshua    KeychainService.save logs the keychain error.
+                        claude
  4.0.0     2026-11-17   joshua    The helper runs through Shell.execute.
                         claude
  4.0.0     2026-11-11   joshua    New file: migration through the legacy helper
@@ -210,10 +212,10 @@ enum Migration {
             return
         }
 
-        let status = KeychainService.savePassword(service: KeychainNames.current, account: Constants.local_admin,
-                                                  data: found.password, created: found.created)
-        guard status == noErr, KeychainService.current?.password == found.password else {
-            laps_log.print("Unable to store the migrated password in the new keychain item (OSStatus \(status)). The earlier item was left in place.", .error)
+        guard KeychainService.save(service: KeychainNames.current, account: Constants.local_admin,
+                                   value: found.password, created: found.created),
+              KeychainService.current?.password == found.password else {
+            laps_log.print("Unable to store the migrated password in the new keychain item. The earlier item was left in place.", .error)
             if fatal { exit(1) }
             return
         }
@@ -223,10 +225,9 @@ enum Migration {
             // The pending password became the account's password before the upgrade.
             RunState.set([:], remove: ["applying", "pendingExports", "pendingStaged", "pendingHookConfirmed"])
         } else if let staged = pending {
-            let pendingStatus = KeychainService.savePassword(service: KeychainNames.pending, account: Constants.local_admin,
-                                                             data: staged.password, created: creationDate(fromComment: staged.comment))
-            if pendingStatus != noErr {
-                laps_log.print("The staged password could not be migrated (OSStatus \(pendingStatus)); a new one will be staged.", .warn)
+            if !KeychainService.save(service: KeychainNames.pending, account: Constants.local_admin,
+                                     value: staged.password, created: creationDate(fromComment: staged.comment)) {
+                laps_log.print("The staged password could not be migrated; a new one will be staged.", .warn)
                 RunState.set([:], remove: ["applying", "pendingExports", "pendingStaged", "pendingHookConfirmed"])
             }
         } else if pendingExists {

@@ -102,7 +102,9 @@ jobs:
               "- \(.ruleId) (\(.level // "warning")): " +
               "\(.locations[0].physicalLocation.artifactLocation.uri):" +
               "\(.locations[0].physicalLocation.region.startLine // 0) " +
-              "\(.message.text | split("\n")[0])"' "$f"
+              "\(.message.text | split("\n")[0])" +
+              ([.codeFlows[0].threadFlows[0].locations[0].location.physicalLocation // empty |
+                " (from \(.artifactLocation.uri):\(.region.startLine))"] | first // "")' "$f"
           done | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v7

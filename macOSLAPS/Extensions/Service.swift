@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-11-12
- Updated:   2026-11-17
+ Updated:   2026-11-30
 
  Purpose:
      The privileged service. A second LaunchDaemon
@@ -33,6 +33,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-11-30   joshua    -status without root uses Status.json.
+                        claude
  4.0.0     2026-11-17   joshua    Reveals run one at a time; the reveal output
                         claude    is shared with -reveal.
  4.0.0     2026-11-12   joshua    New file. A rotate-now request older than
@@ -161,9 +163,7 @@ enum Service {
 
         func status(reply: @escaping (String) -> Void) {
             touch()
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-            reply((try? encoder.encode(Status.collect())).flatMap { String(data: $0, encoding: .utf8) } ?? "{}")
+            reply(Status.json(Status.collect()))
         }
 
         func reveal(code: String, reason: String, reply: @escaping (Bool, String, String, Bool) -> Void) {
