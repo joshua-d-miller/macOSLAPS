@@ -725,7 +725,12 @@ jobs:
           seen=0; gone=0
           for i in $(seq 1 300); do
             [ $((i % 3)) -eq 1 ] && sync
-            [ $((i % 6)) -eq 0 ] && mac_done && break
+            if [ $((i % 6)) -eq 0 ] && mac_done; then
+              # Fail when the Mac never came, so a re-run of failed jobs brings this
+              # RODC back with the Mac (a re-run skips jobs that succeeded).
+              [ "$seen" -eq 1 ] || { echo "::error::ad-mac ended before the Mac joined"; exit 1; }
+              break
+            fi
             if present "$TS_MAC"; then seen=1; gone=0
             elif [ "$seen" -eq 1 ]; then gone=$((gone + 1)); [ "$gone" -ge 12 ] && break
             fi
