@@ -601,11 +601,15 @@ jobs:
   # may reach only each other), the Mac binds to the domain and macOSLAPS runs
   # with Method AD against every ADSchema. Skipped without the TS_OAUTH_*
   # secrets (forks). The two jobs run side by side: the DC waits until the Mac
-  # marks its computer object done, or leaves the tailnet.
+  # marks its computer object done, leaves the tailnet, or its job ends (a Mac
+  # that never got a runner ends the DC in a minute; retry-runners.yml re-runs).
   ad-dc:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read # to see whether ad-mac is still queued, running or done
     env:
       HAS_TS: ${{ secrets.TS_OAUTH_CLIENT_ID != '' }}
       ADMINPASS: ${{ format('Ci-{0}-Adm!', github.run_id) }}
@@ -651,6 +655,7 @@ jobs:
         if: env.HAS_TS == 'true'
         env:
           MAC_HOST: ${{ env.TS_MAC }}
+          GH_TOKEN: ${{ github.token }}
         run: sudo -E bash .github/scripts/samba/wait-for-mac.sh
 
   # A read-only DC next to the writable one, joined over Tailscale. The Mac points
@@ -659,6 +664,9 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
     env:
       HAS_TS: ${{ secrets.TS_OAUTH_CLIENT_ID != '' }}
       ADMINPASS: ${{ format('Ci-{0}-Adm!', github.run_id) }}
@@ -699,6 +707,8 @@ jobs:
           sudo -E bash .github/scripts/samba/join-rodc.sh
       - name: Stay up until the Mac is done
         if: env.HAS_TS == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           # The Mac's result is reported by ad-dc; this only waits for it to leave.
           present() { tailscale status --json | python3 -c 'import json,sys
@@ -709,9 +719,13 @@ jobs:
           base=$(echo laps.test | sed 's/^/DC=/; s/\./,DC=/g')
           sync() { sudo samba-tool drs replicate rodc1.laps.test dc1.laps.test "$base" --local \
                      -U Administrator --password="$ADMINPASS" >/dev/null 2>&1 || true; }
+          # Also stop once ad-mac has ended (cancelled, failed, never given a runner).
+          mac_done() { gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+            --jq '.jobs[] | select(.name == "ad-mac") | .status' 2>/dev/null | grep -qx completed; }
           seen=0; gone=0
           for i in $(seq 1 300); do
             [ $((i % 3)) -eq 1 ] && sync
+            [ $((i % 6)) -eq 0 ] && mac_done && break
             if present "$TS_MAC"; then seen=1; gone=0
             elif [ "$seen" -eq 1 ]; then gone=$((gone + 1)); [ "$gone" -ge 12 ] && break
             fi
