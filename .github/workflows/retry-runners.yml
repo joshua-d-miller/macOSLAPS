@@ -56,7 +56,8 @@ jobs:
           sleep 300
           # A newer commit (pushed before or during the wait) has its own run;
           # re-running this one could cancel it through the concurrency group.
-          head=$(gh api "repos/$HEAD_REPO/branches/$BRANCH" --jq .commit.sha 2>/dev/null || true)
+          branch=$(jq -rn --arg b "$BRANCH" '$b | @uri')   # e.g. a % or # in the name
+          head=$(gh api "repos/$HEAD_REPO/branches/$branch" --jq .commit.sha 2>/dev/null || true)
           [ "$head" = "$SHA" ] || { echo "$BRANCH has moved on from ${SHA:0:7}; not retrying."; exit 0; }
           gh api -X POST "repos/$REPO/actions/runs/$RUN/rerun-failed-jobs" >/dev/null
           echo "::notice::Re-ran the failed jobs of run $RUN (attempt $((ATTEMPT + 1)) of 3)."

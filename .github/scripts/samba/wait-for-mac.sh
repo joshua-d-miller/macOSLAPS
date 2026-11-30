@@ -113,6 +113,8 @@ while :; do
         if grep -q "macoslaps-ci-" <<< "$marks"; then echo "The Mac reported: $marks"; break; fi
         echo "::error::The ad-mac job ended (${state#completed }) without reporting a result"; exit 1 ;;
       queued*|waiting*|pending*) [ "${queued_said:-0}" -eq 1 ] || { echo "The ad-mac job is waiting for a runner"; queued_said=1; } ;;
+      # The lookup failed or found no ad-mac: fall back to WAIT_MINUTES from now.
+      "") [ -n "$DEADLINE" ] || DEADLINE=$(( $(date +%s) + WAIT )) ;;
     esac
   fi
   tick=$((tick + 1))
