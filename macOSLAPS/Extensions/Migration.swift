@@ -34,6 +34,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-11-30   joshua    legacyPlaintextFiles (the two 3.x file
+                        claude    paths).
  4.0.0     2026-11-30   joshua    KeychainService.save logs the keychain error.
                         claude
  4.0.0     2026-11-17   joshua    The helper runs through Shell.execute.
@@ -94,8 +96,9 @@ enum AppBundle {
 // ------------- //
 // Runs once per root run before anything reads the keychain.                //
 enum Migration {
-    static let plaintextPassword = "/var/root/Library/Application Support/macOSLAPS-password"
-    static let plaintextExpiration = "/var/root/Library/Application Support/macOSLAPS-expiration"
+    /// The 3.x plaintext files (password, expiration): deleted without being read.
+    static let legacyPlaintextFiles = ["/var/root/Library/Application Support/macOSLAPS-password",
+                                       "/var/root/Library/Application Support/macOSLAPS-expiration"]
 
     // MARK: State shown by -status
 
@@ -261,7 +264,7 @@ enum Migration {
                 clean = false
             }
         }
-        for file in [plaintextPassword, plaintextExpiration] where FileManager.default.fileExists(atPath: file) {
+        for file in legacyPlaintextFiles where FileManager.default.fileExists(atPath: file) {
             if (try? FileManager.default.removeItem(atPath: file)) != nil {
                 laps_log.print("Removed the macOSLAPS 3.x plaintext file \(file).", .info)
             } else {

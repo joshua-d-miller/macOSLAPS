@@ -23,7 +23,9 @@
  -------   ----------   -------   --------------------------------------------
  4.0.0     2026-11-30   joshua    SecretOutput writes the passwords people ask
                         claude    for (-read, -reveal, -escrow);
-                                  KeychainService.save.
+                                  KeychainService.save. The -getPassword
+                                  export is deleted only when its saved name
+                                  is a UUID, as -getPassword writes it.
  4.0.0     2026-11-22   joshua    -read and -newPassword run only in
                         claude    plaintext escrow, when the MDM's profile
                                   sets AllowRead / AllowNewPassword (exit 78
@@ -483,11 +485,15 @@ func macOSLAPS() {
         let rotationRun = args.isDisjoint(with: ["-status", "-escrow", "-read", "-getpassword"]) && !Constants.inside_hook
         Migration.run(fatal: !(reporting || recovering), rotationRun: rotationRun)
     }
-    // Delete the temporary -getPassword export from a previous run
-    if NSUserName() == "root",
-       let exp_keychain_id = try? String(contentsOfFile: "/var/root/.GeneratedLAPSServiceName", encoding: .utf8),
-       Constants.method == "Local" {
-        _ = KeychainService.deleteExport(service: exp_keychain_id.trimmingCharacters(in: .whitespacesAndNewlines))
+    // Delete the temporary -getPassword export from a previous run. -getPassword names
+    // it with a UUID; anything else in the file isn't a name macOSLAPS wrote.
+    if NSUserName() == "root", Constants.method == "Local",
+       let saved = try? String(contentsOfFile: "/var/root/.GeneratedLAPSServiceName", encoding: .utf8) {
+        if let export = UUID(uuidString: saved.trimmingCharacters(in: .whitespacesAndNewlines)) {
+            _ = KeychainService.deleteExport(service: export.uuidString)
+        } else {
+            laps_log.print("/var/root/.GeneratedLAPSServiceName doesn't hold a -getPassword export name; nothing was deleted.", .warn)
+        }
     }
     // Iterate through supported Arguments
     for argument in Constants.arguments {
