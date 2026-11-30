@@ -19,7 +19,9 @@
      WAIT_MINUTES counts from when the Mac joins the tailnet, so a Mac job
      still queued for a runner doesn't use it up. With GH_TOKEN, it also
      stops once the ad-mac job has ended (cancelled, failed, or never given
-     a runner), so the run fails in a minute and can be retried.
+     a runner), so the run fails in a minute and can be retried. Without
+     GH_TOKEN, WAIT_MINUTES also counts from the start until the Mac joins,
+     so the wait always ends.
 
  Usage:
      Environment: REALM (default LAPS.TEST), WAIT_MINUTES (default 45),
@@ -48,6 +50,8 @@ BASEDN=$(echo "$REALM" | tr 'A-Z' 'a-z' | sed 's/^/DC=/; s/\./,DC=/g')
 SAM=/var/lib/samba/private/sam.ldb
 WAIT=$(( ${WAIT_MINUTES:-45} * 60 ))
 DEADLINE=""   # set when the Mac joins the tailnet
+# Without the job's state, nothing else ends the wait for a Mac that never joins.
+[ -n "${GH_TOKEN:-}" ] || DEADLINE=$(( $(date +%s) + WAIT ))
 
 # ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
 ### ------------------ ###
@@ -102,7 +106,12 @@ while :; do
   if [ $(( ${tick:=0} % 6 )) -eq 0 ]; then
     state=$(mac_job)
     case "$state" in
-      completed*) echo "::error::The ad-mac job ended (${state#completed }) without reporting a result"; exit 1 ;;
+      completed*)
+        # The Mac may have written its mark just after this loop last looked.
+        marks=$(ldbsearch -H "$SAM" -b "CN=Computers,$BASEDN" "(description=macoslaps-ci-*)" description 2>/dev/null \
+          | sed -n 's/^description: //p')
+        if grep -q "macoslaps-ci-" <<< "$marks"; then echo "The Mac reported: $marks"; break; fi
+        echo "::error::The ad-mac job ended (${state#completed }) without reporting a result"; exit 1 ;;
       queued*|waiting*|pending*) [ "${queued_said:-0}" -eq 1 ] || { echo "The ad-mac job is waiting for a runner"; queued_said=1; } ;;
     esac
   fi

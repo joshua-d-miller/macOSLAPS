@@ -31,6 +31,8 @@ jobs:
       ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
       SHA: ${{ github.event.workflow_run.head_sha }}
       BRANCH: ${{ github.event.workflow_run.head_branch }}
+      # A fork PR's branch lives in the fork.
+      HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
     steps:
       - name: Re-run jobs that never got a runner
         run: |
@@ -50,10 +52,11 @@ jobs:
           [ -n "$starved" ] || { echo "No job was left without a runner; nothing to retry."; exit 0; }
           echo "No runner for: ${starved%, }"
           [ -z "$other" ] || echo "Also failed (re-run with them, since they may have waited on those): ${other%, }"
-          # A newer commit has its own run; don't spend runners on this one.
-          head=$(gh api "repos/$REPO/branches/$BRANCH" --jq .commit.sha 2>/dev/null || true)
-          [ "$head" = "$SHA" ] || { echo "$BRANCH has moved on from ${SHA:0:7}; not retrying."; exit 0; }
           # Give capacity a few minutes to come back before asking again.
           sleep 300
+          # A newer commit (pushed before or during the wait) has its own run;
+          # re-running this one could cancel it through the concurrency group.
+          head=$(gh api "repos/$HEAD_REPO/branches/$BRANCH" --jq .commit.sha 2>/dev/null || true)
+          [ "$head" = "$SHA" ] || { echo "$BRANCH has moved on from ${SHA:0:7}; not retrying."; exit 0; }
           gh api -X POST "repos/$REPO/actions/runs/$RUN/rerun-failed-jobs" >/dev/null
           echo "::notice::Re-ran the failed jobs of run $RUN (attempt $((ATTEMPT + 1)) of 3)."
