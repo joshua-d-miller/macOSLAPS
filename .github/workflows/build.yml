@@ -69,7 +69,9 @@ env:
 
 jobs:
   generator-tests:
-    runs-on: macos-26
+    # Apple silicon macOS 26 runners are often scarce. A re-run (by hand or by
+    # retry-runners.yml) moves this job to Intel, a separate pool.
+    runs-on: ${{ github.run_attempt == '1' && 'macos-26' || 'macos-26-intel' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -144,7 +146,10 @@ jobs:
     # Environments) with protection rules; repository secrets keep working too.
     # Pull requests from forks never receive secrets and produce unsigned test builds.
     environment: signing
-    runs-on: macos-26
+    # Apple silicon macOS 26 runners are often scarce. A re-run (by hand or by
+    # retry-runners.yml) moves this job to Intel, a separate pool. The binary is
+    # universal (ARCHS below) either way.
+    runs-on: ${{ github.run_attempt == '1' && 'macos-26' || 'macos-26-intel' }}
     timeout-minutes: 30
     outputs:
       pkg: ${{ steps.package.outputs.pkg }}
@@ -740,7 +745,9 @@ jobs:
 
   ad-mac:
     needs: build
-    runs-on: macos-26
+    # Apple silicon macOS 26 runners are often scarce. A re-run (by hand or by
+    # retry-runners.yml) moves this job to Intel, a separate pool.
+    runs-on: ${{ github.run_attempt == '1' && 'macos-26' || 'macos-26-intel' }}
     timeout-minutes: 60
     env:
       HAS_TS: ${{ secrets.TS_OAUTH_CLIENT_ID != '' }}
