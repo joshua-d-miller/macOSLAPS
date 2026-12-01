@@ -6,7 +6,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-11-08
- Updated:   2026-11-28
+ Updated:   2026-12-01
 
  Purpose:
      macOSLAPS smoke test for GitHub-hosted macOS runners. Exercises the
@@ -24,6 +24,9 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-01   joshua    The reveal-backoff check times the wait
+                        claude    from the wrong codes, not from -status
+                                  (failed on a slow runner).
  4.0.0     2026-11-28   joshua    The hook that collects and confirms the
                         claude    staged password runs once per rotation.
  4.0.0     2026-11-22   joshua    -getPassword needs AllowRead too. CI can't
@@ -838,12 +841,16 @@ CODE3=$(code_now); AFTER=$(reveal_pw "$CODE3")
 [ "$CODE3" != "$CODE" ] && ! rev "$CODE" "$LAPS" >/dev/null 2>&1 && pass "the rotation issued a new code; the old one no longer works" || fail "old code after the rotation"
 dscl . -authonly "$ACCT" "$BEFORE" >/dev/null 2>&1 && fail "the revealed password still works after the deadline" || pass "the revealed password stopped working"
 "$LAPS" -expireIn 0 >/dev/null 2>&1; "$LAPS" >/dev/null 2>&1   # clear the deadline the last reveal set
+# The wait starts at the fifth wrong code, somewhere between T0 and T1. Checking
+# against these (not against when -status runs) holds however slow the runner is.
+T0=$(date +%s)
 for i in 1 2 3 4 5; do rev ZZZZ-ZZZZ-ZZZZ-ZZZZ "$LAPS" >/dev/null 2>&1; done
 GOOD=$(code_now)
 OUT=$(rev "$GOOD" "$LAPS" 2>&1) && fail "reveal worked while waiting" || { grep -q "Try again after" <<< "$OUT" && pass "five wrong codes make reveals wait, even for the right one" || fail "waiting message: $OUT"; }
+T1=$(date +%s)
 ST=$("$LAPS" -status)
-python3 -c 'import json,sys,datetime as D; d=json.loads(sys.argv[1]); r=D.datetime.fromisoformat(d["revealRetryAt"]); s=(r-D.datetime.now(r.tzinfo)).total_seconds(); assert d["revealLocked"] is True and 50 < s <= 60, (s, d)' "$ST" \
-    && pass "-status: revealLocked with revealRetryAt about a minute away" || fail "backoff in -status: $ST"
+python3 -c 'import json,sys,datetime as D; d=json.loads(sys.argv[1]); t0,t1=int(sys.argv[2]),int(sys.argv[3]); r=D.datetime.fromisoformat(d["revealRetryAt"]).timestamp(); assert d["revealLocked"] is True and t0 + 59 <= r <= t1 + 61, (t0, r, t1, d)' "$ST" "$T0" "$T1" \
+    && pass "-status: revealLocked with revealRetryAt a minute after the fifth wrong code" || fail "backoff in -status: $ST"
 # After the wait the right code works again (a wait, not a lock until
 # rotation). The wait is made to have passed instead of sleeping a minute.
 python3 - <<'PY'
