@@ -52,7 +52,7 @@ jobs:
           echo "$DEVID_INSTALLER_P12" | base64 --decode > "$RUNNER_TEMP/inst.p12"
           security import "$RUNNER_TEMP/inst.p12" -k "$KC" -P "$P12_PASSWORD" -T /usr/bin/productsign
           rm -f "$RUNNER_TEMP/inst.p12"
-          curl -fsSL https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer -o "$RUNNER_TEMP/g2.cer"
+          curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer -o "$RUNNER_TEMP/g2.cer"
           security import "$RUNNER_TEMP/g2.cer" -k "$KC" || true
           security set-key-partition-list -S apple-tool:,apple: -s -k "$KCPW" "$KC" > /dev/null
           security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')

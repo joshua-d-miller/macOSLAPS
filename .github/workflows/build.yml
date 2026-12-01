@@ -260,7 +260,7 @@ jobs:
           rm -f "$RUNNER_TEMP"/*.p12
           # The .p12 files may hold only the leaf certificates (e.g. exported on Windows),
           # so add Apple's Developer ID G2 intermediate to complete the chain.
-          curl -fsSL https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer -o "$RUNNER_TEMP/DeveloperIDG2CA.cer"
+          curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer -o "$RUNNER_TEMP/DeveloperIDG2CA.cer"
           security import "$RUNNER_TEMP/DeveloperIDG2CA.cer" -k "$KC" || true
           security set-key-partition-list -S apple-tool:,apple: -s -k "$KCPW" "$KC" > /dev/null
           security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
@@ -521,7 +521,7 @@ jobs:
           path: artifact
       - name: Download the previous release (4.0.0 Build 845)
         run: |
-          curl -fsSL -o "$RUNNER_TEMP/previous.pkg" \
+          curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o "$RUNNER_TEMP/previous.pkg" \
             "https://github.com/${GITHUB_REPOSITORY}/releases/download/4.0.0%28845%29/macOSLAPS-4.0.0.845.pkg"
           pkgutil --check-signature "$RUNNER_TEMP/previous.pkg" | head -4
       - name: Upgrade test
@@ -548,7 +548,7 @@ jobs:
           path: artifact
       - name: Download macOSLAPS 3.0.4 (781)
         run: |
-          curl -fsSL -o "$RUNNER_TEMP/macOSLAPS-3.0.4.pkg" \
+          curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o "$RUNNER_TEMP/macOSLAPS-3.0.4.pkg" \
             "https://github.com/${GITHUB_REPOSITORY}/releases/download/3.0.4%28781%29/macOSLAPS-3.0.4.781.pkg"
           pkgutil --check-signature "$RUNNER_TEMP/macOSLAPS-3.0.4.pkg" | head -4
       - name: Upgrade test from 3.0.4
