@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2017-06-13
- Updated:   2026-11-22
+ Updated:   2026-11-30
 
  Purpose:
      Reads the settings. macOSLAPS is moving from the original
@@ -24,6 +24,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-11-30   joshua    Escrow.recipientConfig().
+                        claude
  4.0.0     2026-11-22   joshua    AllowRead and AllowNewPassword (default
                         claude    false), honored only from a configuration
                                   profile.
@@ -389,9 +391,9 @@ func printEffectiveConfiguration() {
             shown = ((value as? String) ?? "").isEmpty ? "(not set)" : "(set, redacted)"
         }
         if key == "EscrowCertificates" {
-            let config = Escrow.certificateConfig()
+            let config = Escrow.recipientConfig()
             shown = config.configured
-                ? "\(config.certificates.count) usable certificate(s)" + (config.problems.isEmpty ? "" : "; " + config.problems.joined(separator: "; "))
+                ? "\(config.recipients.count) usable certificate(s)" + (config.problems.isEmpty ? "" : "; " + config.problems.joined(separator: "; "))
                 : "(not set: plaintext escrow)"
         }
         print("  \(key) = \(shown)  [\(prefs.origin(ofKey: key))]")

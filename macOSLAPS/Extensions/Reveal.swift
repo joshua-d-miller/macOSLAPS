@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-11-11
- Updated:   2026-11-17
+ Updated:   2026-11-30
 
  Purpose:
      Device mode (RetrievalMode device): the MDM gets a reveal code
@@ -30,6 +30,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-11-30   joshua    The password goes through SecretOutput;
+                        claude    KeychainService.save.
  4.0.0     2026-11-17   joshua    After five wrong codes reveals wait (1
                         claude    minute, doubling, at most 1 hour) instead of
                                   locking until the rotation; -reason is
@@ -117,9 +119,8 @@ enum Reveal {
     @discardableResult
     static func replaceCode(reason: String) -> String? {
         let code = newCode()
-        let status = KeychainService.savePassword(service: KeychainNames.reveal, account: Constants.local_admin, data: code)
-        guard status == noErr else {
-            laps_log.print("Unable to store a new reveal code (OSStatus \(status)).", .error)
+        guard KeychainService.save(service: KeychainNames.reveal, account: Constants.local_admin, value: code) else {
+            laps_log.print("Unable to store a new reveal code.", .error)
             return nil
         }
         RunState.set(["revealCodeSet": RunState.iso.string(from: Date()), "revealFailures": 0,
@@ -346,7 +347,7 @@ enum Reveal {
     /// What -reveal prints, run as root or through the service.
     static func printRevealed(password: String, worksUntil: Date?, verified: Bool) {
         print("Local Admin Account: \(Constants.local_admin)")
-        print("Password: \(password)")
+        SecretOutput.write("Password: \(password)")
         if let until = worksUntil {
             let minutes = Int(until.timeIntervalSinceNow / 60)
             print("Works until: \(Constants.dateFormatter.string(from: until)) (\(minutes / 60) h \(minutes % 60) min)")

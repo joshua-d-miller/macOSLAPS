@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-11-10
- Updated:   2026-11-28
+ Updated:   2026-11-30
 
  Purpose:
      Staged rotation: the MDM gets the next password before the account
@@ -31,6 +31,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-11-30   joshua    KeychainService.save logs the keychain error.
+                        claude
  4.0.0     2026-11-28   joshua    The InventoryHook runs once when it just
                         claude    collected the staged password that is then
                                   applied (it ran twice).
@@ -94,9 +96,8 @@ enum Staging {
 
     /// Stores `password` as the pending password (replacing any older pending one).
     static func stage(_ password: String) -> Bool {
-        let status = KeychainService.savePassword(service: service, account: Constants.local_admin, data: password)
-        guard status == noErr else {
-            laps_log.print("Unable to store the pending password in the keychain (OSStatus \(status)). Nothing was changed.", .error)
+        guard KeychainService.save(service: service, account: Constants.local_admin, value: password) else {
+            laps_log.print("Unable to store the pending password in the keychain. Nothing was changed.", .error)
             return false
         }
         RunState.set(["pendingExports": 0, "pendingStaged": RunState.iso.string(from: Date())],

@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2018-07-21
- Updated:   2026-11-17
+ Updated:   2026-11-30
 
  Purpose:
      Stores the password in the System keychain. A root launchd daemon has
@@ -26,6 +26,9 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-11-30   joshua    save(service:account:value:) replaces
+                        claude    savePassword: it logs the keychain's error
+                                  itself and returns whether it worked.
  4.0.0     2026-11-17   joshua    load(service:) returns a KeychainItem (or
                         claude    nil) instead of two optionals and a "Not
                                   Found" string.
@@ -100,13 +103,21 @@ class KeychainService {
         return body()
     }
 
-    /// Stores `data` under `service`, with the comment "Created: <date>". `created` keeps
-    /// an existing creation date (migration); by default it is now.
-    class func savePassword(service: String, account: String, data: String, created: String? = nil) -> OSStatus {
-        let dataFromString = data.data(using: String.Encoding.utf8, allowLossyConversion: false)
+    /// Stores `value` under `service`, with the comment "Created: <date>". `created`
+    /// keeps an existing creation date (migration); by default it is now. On failure
+    /// it logs the keychain's error and returns false; callers say what they stored.
+    @discardableResult
+    class func save(service: String, account: String, value: String, created: String? = nil) -> Bool {
+        let status = write(service: service, account: account, value: value, created: created)
+        guard status != noErr else { return true }
+        let reason = SecCopyErrorMessageString(status, nil) as String? ?? "unknown error"
+        laps_log.print("The keychain refused to store \(service) (OSStatus \(status): \(reason)).", .warn)
+        return false
+    }
+
+    private class func write(service: String, account: String, value: String, created: String?) -> OSStatus {
         let keychainRef : SecKeychain? = KeychainService.systemKeychain()
-        
-        guard let keychain = keychainRef, let passwordData = dataFromString else {
+        guard let keychain = keychainRef, let itemData = value.data(using: .utf8, allowLossyConversion: false) else {
             return errSecParam
         }
         let creation_date = created ?? Constants.dateFormatter.string(from: Date())
@@ -120,7 +131,7 @@ class KeychainService {
 
         // Update the existing item in place so a failure never leaves us with no item at all.
         var update = comment_attribute
-        update[kSecValueData as String] = passwordData
+        update[kSecValueData as String] = itemData
         let update_status = SecItemUpdate(match as CFDictionary, update as CFDictionary)
         if update_status != errSecItemNotFound {
             return update_status
@@ -132,7 +143,7 @@ class KeychainService {
             kSecClass as String        : kSecClassGenericPassword as String,
             kSecAttrService as String  : service,
             kSecAttrAccount as String  : account,
-            kSecValueData as String    : passwordData,
+            kSecValueData as String    : itemData,
             kSecUseKeychain as String  : keychain]
         query.merge(comment_attribute) { _, new in new }
         let add_status = SecItemAdd(query as CFDictionary, nil)

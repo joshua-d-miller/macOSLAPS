@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2017-06-13
- Updated:   2026-11-28
+ Updated:   2026-11-30
 
  Purpose:
      Changes the local admin's password. Rotation is done in a fixed order
@@ -19,6 +19,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-11-30   joshua    KeychainService.save logs the keychain error.
+                        claude
  4.0.0     2026-11-28   joshua    The InventoryHook runs once when it just
                         claude    collected the staged password that is then
                                   applied (it ran twice).
@@ -229,10 +231,8 @@ class LocalTools: NSObject {
             Thread.sleep(forTimeInterval: min(pause, 30))
         }
 
-        let save_status : OSStatus = KeychainService.savePassword(service: KeychainNames.current, account: Constants.local_admin, data: password)
-        guard save_status == noErr else {
-            let message = SecCopyErrorMessageString(save_status, nil) as String? ?? "Unknown error"
-            laps_log.print("Unable to save the new password to the keychain (OSStatus \(save_status): \(message)). Reverting.", .error)
+        guard KeychainService.save(service: KeychainNames.current, account: Constants.local_admin, value: password) else {
+            laps_log.print("Unable to save the new password to the keychain. Reverting.", .error)
             _ = revert(record: record, from: password, to: previous_password)
             exit(1)
         }

@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-11-10
- Updated:   2026-11-17
+ Updated:   2026-11-30
 
  Purpose:
      -escrow prints the current password for an MDM inventory attribute
@@ -31,6 +31,9 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-11-30   joshua    recipientConfig() / RecipientConfig (was
+                        claude    certificateConfig()); the payload goes
+                                  through SecretOutput.
  4.0.0     2026-11-17   joshua    Removed the unused certificates(); one
                         claude    output path for JSON and CMS.
  4.0.0     2026-11-11   joshua    New file: plaintext JSON or CMS escrow, fails
@@ -69,22 +72,22 @@ enum Escrow {
         let pendingSet: String?
     }
 
-    /// What `EscrowCertificates` holds.
+    /// What `EscrowCertificates` holds: the recipients the escrow is encrypted to.
     ///   - `configured`: the key has at least one entry, so encryption was asked for.
     ///     An absent key or an empty array means plaintext escrow.
-    ///   - `certificates`: the entries that parsed as RSA certificates.
+    ///   - `recipients`: the entries that parsed as RSA certificates.
     ///   - `problems`: one line per entry that was skipped.
-    struct CertificateConfig {
+    struct RecipientConfig {
         let configured: Bool
-        let certificates: [SecCertificate]
+        let recipients: [SecCertificate]
         let problems: [String]
         /// Encryption was asked for but nothing usable is configured: never fall back to plaintext.
-        var unusable: Bool { configured && certificates.isEmpty }
+        var unusable: Bool { configured && recipients.isEmpty }
     }
 
-    static func certificateConfig() -> CertificateConfig {
+    static func recipientConfig() -> RecipientConfig {
         guard let raw = PreferenceStore.shared.rawValue(forKey: "EscrowCertificates") else {
-            return CertificateConfig(configured: false, certificates: [], problems: [])
+            return RecipientConfig(configured: false, recipients: [], problems: [])
         }
         var entries : [Any] = (raw as? [Any]) ?? [raw]
         // Blank strings (an empty <string/> in a profile) don't count as configured.
@@ -114,7 +117,7 @@ enum Escrow {
             }
             certs.append(cert)
         }
-        return CertificateConfig(configured: !entries.isEmpty, certificates: certs, problems: problems)
+        return RecipientConfig(configured: !entries.isEmpty, recipients: certs, problems: problems)
     }
 
     /// SHA-256 fingerprint of a certificate (hex, uppercase), for -status and logs.
@@ -247,7 +250,7 @@ enum Escrow {
             laps_log.print("Unable to encode the escrow payload.", .error)
             exit(1)
         }
-        let config = certificateConfig()
+        let config = recipientConfig()
         for problem in config.problems {
             laps_log.print("EscrowCertificates \(problem); it was skipped.", .warn)
         }
@@ -260,9 +263,9 @@ enum Escrow {
             exit(1)
         }
         do {
-            let output = try config.configured ? pem(envelope(json, recipients: config.certificates), label: "CMS")
+            let output = try config.configured ? pem(envelope(json, recipients: config.recipients), label: "CMS")
                                                : String(decoding: json, as: UTF8.self)
-            print(output)
+            SecretOutput.write(output)
             if staged != nil { Staging.noteExported() } else { Staging.noteEscrowRan() }
             exit(0)
         } catch {

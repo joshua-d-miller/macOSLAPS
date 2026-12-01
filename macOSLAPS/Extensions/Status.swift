@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-11-10
- Updated:   2026-11-17
+ Updated:   2026-11-30
 
  Purpose:
      -status prints one line of JSON for an MDM inventory attribute or
@@ -16,6 +16,10 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-11-30   joshua    escrowRecipients and escrowRecipientsExpire,
+                        claude    still published as escrowCertificates and
+                                  escrowCertificatesExpire; one json() for
+                                  -status and the service.
  4.0.0     2026-11-17   joshua    Split from Reporting.swift (the inventory
                         claude    hook and RunState have their own files);
                                   revealRetryAt for the reveal wait.
@@ -60,8 +64,10 @@ struct StatusReport: Codable {
     var lastRotation: String?
     var expires: String?
     var escrow: String
-    var escrowCertificates: [String]
-    var escrowCertificatesExpire: String?
+    /// Fingerprints of the escrow recipients; published as `escrowCertificates`.
+    var escrowRecipients: [String]
+    /// When the first recipient expires; published as `escrowCertificatesExpire`.
+    var escrowRecipientsExpire: String?
     var inventoryHook: String
     var stagedRotation: String
     var pending: Bool
@@ -120,6 +126,27 @@ enum Status {
         return Shell.run(launchPath: path, arguments: args)
     }
 
+    /// Keys -status published before their Swift names changed; scripts read these.
+    private static let publishedKeys = ["escrowRecipients": "escrowCertificates",
+                                        "escrowRecipientsExpire": "escrowCertificatesExpire"]
+    private struct Key: CodingKey {
+        let stringValue: String
+        var intValue: Int? { nil }
+        init(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { return nil }
+    }
+
+    /// The -status JSON, for root and for the service's -status without root.
+    static func json(_ report: StatusReport) -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        encoder.keyEncodingStrategy = .custom { path in
+            let key = path.last?.stringValue ?? ""
+            return Key(stringValue: publishedKeys[key] ?? key)
+        }
+        return (try? encoder.encode(report)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+    }
+
     static func collect() -> StatusReport {
         let prefs = PreferenceStore.shared
         let account = Constants.local_admin
@@ -168,8 +195,8 @@ enum Status {
         }
         let expires = password == nil ? nil : Constants.dateFormatter.string(from: LocalTools.get_expiration_date())
         let staged = Staging.pending()
-        let certConfig = Escrow.certificateConfig()
-        let certs = certConfig.certificates
+        let recipientConfig = Escrow.recipientConfig()
+        let recipients = recipientConfig.recipients
         let hook = (GetPreference(preference_key: "InventoryHook") as? String ?? "").lowercased()
         let osv = ProcessInfo.processInfo.operatingSystemVersion
 
@@ -190,9 +217,9 @@ enum Status {
             passwordIsFirstPass: isFirstPass,
             lastRotation: isoDate(created),
             expires: isoDate(expires),
-            escrow: certConfig.unusable ? "error" : (certConfig.configured ? "cms" : "plaintext"),
-            escrowCertificates: certs.map { String(Escrow.fingerprint($0).prefix(16)) },
-            escrowCertificatesExpire: earliestExpiry(certs).map { RunState.iso.string(from: $0) },
+            escrow: recipientConfig.unusable ? "error" : (recipientConfig.configured ? "cms" : "plaintext"),
+            escrowRecipients: recipients.map { String(Escrow.fingerprint($0).prefix(16)) },
+            escrowRecipientsExpire: earliestExpiry(recipients).map { RunState.iso.string(from: $0) },
             inventoryHook: hook.isEmpty ? "none" : hook,
             stagedRotation: Staging.mode + (Staging.active ? " (active)" : " (inactive)"),
             pending: staged != nil,
@@ -232,9 +259,7 @@ enum Status {
     static func run(verbose: Bool) -> Never {
         let report = collect()
         if !verbose {
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-            print(String(data: try! encoder.encode(report), encoding: .utf8)!)
+            print(json(report))
             exit(0)
         }
         func line(_ ok: Bool?, _ text: String, _ fix: String? = nil) {
@@ -286,7 +311,7 @@ enum Status {
             line(false, "Escrow encryption is configured but unusable",
                  "Fix EscrowCertificates (RSA certificates, PEM or base64 DER). -escrow will not print the password until it is fixed.")
         }
-        print("ℹ️  Escrow: \(report.escrow)" + (report.escrowCertificates.isEmpty ? "" : " to \(report.escrowCertificates.count) certificate(s): \(report.escrowCertificates.joined(separator: ", "))"))
+        print("ℹ️  Escrow: \(report.escrow)" + (report.escrowRecipients.isEmpty ? "" : " to \(report.escrowRecipients.count) certificate(s): \(report.escrowRecipients.joined(separator: ", "))"))
         print("ℹ️  Inventory hook: \(report.inventoryHook)")
         if !report.mdmAdmins.isEmpty {
             print("ℹ️  Admin accounts your MDM created (never removed): \(report.mdmAdmins.joined(separator: ", "))")
@@ -334,10 +359,10 @@ enum Status {
         if report.pending {
             print("ℹ️  A new password is staged since \(report.pendingSince ?? "?"): collected by the MDM \(report.pendingExports ?? 0) of \(report.pendingExportsNeeded ?? 0) time(s). It becomes the account's password after that.")
         }
-        if let expires = report.escrowCertificatesExpire.flatMap(RunState.iso.date(from:)) {
+        if let expires = report.escrowRecipientsExpire.flatMap(RunState.iso.date(from:)) {
             let days = Int(expires.timeIntervalSinceNow / 86400)
             if days < 0 { line(false, "An escrow certificate has expired", "Replace it in EscrowCertificates.") }
-            else if days < 30 { warnLine("An escrow certificate expires in \(days) day(s) (\(report.escrowCertificatesExpire!)).") }
+            else if days < 30 { warnLine("An escrow certificate expires in \(days) day(s) (\(report.escrowRecipientsExpire!)).") }
         }
         if let result = report.lastResult {
             line(result != "failed", "Last run \(report.lastRun ?? "?"): \(result)" + (report.lastMessage.map { " — \($0)" } ?? ""),
@@ -355,9 +380,9 @@ enum Status {
 // ----------- //
 // Certificate expiry for -status.                                           //
 /// Earliest expiry among certificates (nil if none or unreadable).
-func earliestExpiry(_ certs: [SecCertificate]) -> Date? {
-    certs.compactMap { cert -> Date? in
-        guard let values = SecCertificateCopyValues(cert, [kSecOIDX509V1ValidityNotAfter] as CFArray, nil) as? [String: Any],
+func earliestExpiry(_ recipients: [SecCertificate]) -> Date? {
+    recipients.compactMap { recipient -> Date? in
+        guard let values = SecCertificateCopyValues(recipient, [kSecOIDX509V1ValidityNotAfter] as CFArray, nil) as? [String: Any],
               let entry = values[kSecOIDX509V1ValidityNotAfter as String] as? [String: Any],
               let number = entry[kSecPropertyKeyValue as String] as? NSNumber else { return nil }
         return Date(timeIntervalSinceReferenceDate: number.doubleValue)

@@ -69,7 +69,9 @@ env:
 
 jobs:
   generator-tests:
-    runs-on: macos-26
+    # Apple silicon macOS 26 runners are often scarce. A re-run (by hand or by
+    # retry-runners.yml) moves this job to Intel, a separate pool.
+    runs-on: ${{ github.run_attempt == '1' && 'macos-26' || 'macos-26-intel' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -144,7 +146,10 @@ jobs:
     # Environments) with protection rules; repository secrets keep working too.
     # Pull requests from forks never receive secrets and produce unsigned test builds.
     environment: signing
-    runs-on: macos-26
+    # Apple silicon macOS 26 runners are often scarce. A re-run (by hand or by
+    # retry-runners.yml) moves this job to Intel, a separate pool. The binary is
+    # universal (ARCHS below) either way.
+    runs-on: ${{ github.run_attempt == '1' && 'macos-26' || 'macos-26-intel' }}
     timeout-minutes: 30
     outputs:
       pkg: ${{ steps.package.outputs.pkg }}
@@ -255,7 +260,7 @@ jobs:
           rm -f "$RUNNER_TEMP"/*.p12
           # The .p12 files may hold only the leaf certificates (e.g. exported on Windows),
           # so add Apple's Developer ID G2 intermediate to complete the chain.
-          curl -fsSL https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer -o "$RUNNER_TEMP/DeveloperIDG2CA.cer"
+          curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer -o "$RUNNER_TEMP/DeveloperIDG2CA.cer"
           security import "$RUNNER_TEMP/DeveloperIDG2CA.cer" -k "$KC" || true
           security set-key-partition-list -S apple-tool:,apple: -s -k "$KCPW" "$KC" > /dev/null
           security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
@@ -516,7 +521,7 @@ jobs:
           path: artifact
       - name: Download the previous release (4.0.0 Build 845)
         run: |
-          curl -fsSL -o "$RUNNER_TEMP/previous.pkg" \
+          curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o "$RUNNER_TEMP/previous.pkg" \
             "https://github.com/${GITHUB_REPOSITORY}/releases/download/4.0.0%28845%29/macOSLAPS-4.0.0.845.pkg"
           pkgutil --check-signature "$RUNNER_TEMP/previous.pkg" | head -4
       - name: Upgrade test
@@ -543,7 +548,7 @@ jobs:
           path: artifact
       - name: Download macOSLAPS 3.0.4 (781)
         run: |
-          curl -fsSL -o "$RUNNER_TEMP/macOSLAPS-3.0.4.pkg" \
+          curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o "$RUNNER_TEMP/macOSLAPS-3.0.4.pkg" \
             "https://github.com/${GITHUB_REPOSITORY}/releases/download/3.0.4%28781%29/macOSLAPS-3.0.4.781.pkg"
           pkgutil --check-signature "$RUNNER_TEMP/macOSLAPS-3.0.4.pkg" | head -4
       - name: Upgrade test from 3.0.4
@@ -601,11 +606,15 @@ jobs:
   # may reach only each other), the Mac binds to the domain and macOSLAPS runs
   # with Method AD against every ADSchema. Skipped without the TS_OAUTH_*
   # secrets (forks). The two jobs run side by side: the DC waits until the Mac
-  # marks its computer object done, or leaves the tailnet.
+  # marks its computer object done, leaves the tailnet, or its job ends (a Mac
+  # that never got a runner ends the DC in a minute; retry-runners.yml re-runs).
   ad-dc:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read # to see whether ad-mac is still queued, running or done
     env:
       HAS_TS: ${{ secrets.TS_OAUTH_CLIENT_ID != '' }}
       ADMINPASS: ${{ format('Ci-{0}-Adm!', github.run_id) }}
@@ -617,7 +626,7 @@ jobs:
         run: 'echo "::notice::AD stage 2 skipped: no TS_OAUTH_CLIENT_ID secret"'
       - uses: actions/checkout@v7
         if: env.HAS_TS == 'true'
-      - uses: tailscale/github-action@v4
+      - uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
         if: env.HAS_TS == 'true'
         with:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
@@ -651,6 +660,7 @@ jobs:
         if: env.HAS_TS == 'true'
         env:
           MAC_HOST: ${{ env.TS_MAC }}
+          GH_TOKEN: ${{ github.token }}
         run: sudo -E bash .github/scripts/samba/wait-for-mac.sh
 
   # A read-only DC next to the writable one, joined over Tailscale. The Mac points
@@ -659,6 +669,9 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
     env:
       HAS_TS: ${{ secrets.TS_OAUTH_CLIENT_ID != '' }}
       ADMINPASS: ${{ format('Ci-{0}-Adm!', github.run_id) }}
@@ -671,7 +684,7 @@ jobs:
         run: 'echo "::notice::RODC skipped: no TS_OAUTH_CLIENT_ID secret"'
       - uses: actions/checkout@v7
         if: env.HAS_TS == 'true'
-      - uses: tailscale/github-action@v4
+      - uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
         if: env.HAS_TS == 'true'
         with:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
@@ -699,6 +712,8 @@ jobs:
           sudo -E bash .github/scripts/samba/join-rodc.sh
       - name: Stay up until the Mac is done
         if: env.HAS_TS == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           # The Mac's result is reported by ad-dc; this only waits for it to leave.
           present() { tailscale status --json | python3 -c 'import json,sys
@@ -709,9 +724,18 @@ jobs:
           base=$(echo laps.test | sed 's/^/DC=/; s/\./,DC=/g')
           sync() { sudo samba-tool drs replicate rodc1.laps.test dc1.laps.test "$base" --local \
                      -U Administrator --password="$ADMINPASS" >/dev/null 2>&1 || true; }
+          # Also stop once ad-mac has ended (cancelled, failed, never given a runner).
+          mac_done() { gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+            --jq '.jobs[] | select(.name == "ad-mac") | .status' 2>/dev/null | grep -qx completed; }
           seen=0; gone=0
           for i in $(seq 1 300); do
             [ $((i % 3)) -eq 1 ] && sync
+            if [ $((i % 6)) -eq 0 ] && mac_done; then
+              # Fail when the Mac never came, so a re-run of failed jobs brings this
+              # RODC back with the Mac (a re-run skips jobs that succeeded).
+              [ "$seen" -eq 1 ] || { echo "::error::ad-mac ended before the Mac joined"; exit 1; }
+              break
+            fi
             if present "$TS_MAC"; then seen=1; gone=0
             elif [ "$seen" -eq 1 ]; then gone=$((gone + 1)); [ "$gone" -ge 12 ] && break
             fi
@@ -721,7 +745,9 @@ jobs:
 
   ad-mac:
     needs: build
-    runs-on: macos-26
+    # Apple silicon macOS 26 runners are often scarce. A re-run (by hand or by
+    # retry-runners.yml) moves this job to Intel, a separate pool.
+    runs-on: ${{ github.run_attempt == '1' && 'macos-26' || 'macos-26-intel' }}
     timeout-minutes: 60
     env:
       HAS_TS: ${{ secrets.TS_OAUTH_CLIENT_ID != '' }}
@@ -741,7 +767,7 @@ jobs:
         with:
           name: macOSLAPS-${{ needs.build.outputs.version }}
           path: artifact
-      - uses: tailscale/github-action@v4
+      - uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
         if: env.HAS_TS == 'true'
         with:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}

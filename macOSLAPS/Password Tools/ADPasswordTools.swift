@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2017-06-13
- Updated:   2026-11-28
+ Updated:   2026-11-30
 
  Purpose:
      Reads and writes the password and its expiration in Active Directory,
@@ -16,6 +16,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-11-30   joshua    KeychainService.save logs the keychain error.
+                        claude
  4.0.0     2026-11-28   joshua    The InventoryHook runs once when it just
                         claude    collected the staged password that is then
                                   applied (it ran twice).
@@ -221,9 +223,8 @@ public class ADTools: NSObject {
         let previous_password = LocalTools.changeAndVerify(record: local_admin_record, to: password)
 
         // Write our new password to the System Keychain
-        let save_status = KeychainService.savePassword(service: KeychainNames.current, account: Constants.local_admin, data: password)
-        guard save_status == noErr else {
-            laps_log.print("New password could not be saved to the keychain (OSStatus \(save_status)). Reverting changes and exiting...", .error)
+        guard KeychainService.save(service: KeychainNames.current, account: Constants.local_admin, value: password) else {
+            laps_log.print("New password could not be saved to the keychain. Reverting changes and exiting...", .error)
             _ = LocalTools.revert(record: local_admin_record, from: password, to: previous_password)
             exit(1)
         }
@@ -233,7 +234,7 @@ public class ADTools: NSObject {
         // attribute this ADSchema writes back, so AD never holds a password the Mac doesn't.
         if ADTools.set_password(computer_record: computer_record, password: password, new_ad_exp_date: new_ad_exp_date) != 0 {
             if LocalTools.revert(record: local_admin_record, from: password, to: previous_password), let previous = previous_password {
-                _ = KeychainService.savePassword(service: KeychainNames.current, account: Constants.local_admin, data: previous)
+                KeychainService.save(service: KeychainNames.current, account: Constants.local_admin, value: previous)
                 ADTools.restore(computer_record: computer_record, previousPassword: previous)
                 laps_log.print("Since the Password or Expiration Time was unable to be written back to Active Directory, changes have been reverted and the application will now exit", .error)
             } else {

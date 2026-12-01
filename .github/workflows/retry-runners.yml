@@ -1,0 +1,65 @@
+name: Retry jobs that got no runner
+
+# GitHub cancels a job that no runner picks up within about 20 minutes ("The
+# job was not acquired by Runner … due to capacity constraints", most often
+# on macOS). That isn't a test result, so when a Build & Test or CodeQL run
+# ends with such a job, this waits for capacity to come back and re-runs the
+# failed jobs, up to 4 attempts in all, waiting longer each time (5, 10, 15
+# minutes). Re-runs also move the macos-26 jobs to Intel runners, a separate
+# pool (the runs-on in build.yml and codeql.yml). Runs whose jobs failed for any other
+# reason are left alone, as are runs on a commit that is no longer the head
+# of its branch.
+
+on:
+  workflow_run:
+    workflows: ["Build & Test", "CodeQL"]
+    types: [completed]
+
+permissions:
+  actions: write # to re-run the jobs
+  checks: read   # to read why a job was cancelled
+
+jobs:
+  retry:
+    if: >-
+      github.event.workflow_run.run_attempt < 4 &&
+      contains(fromJSON('["failure", "cancelled"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      RUN: ${{ github.event.workflow_run.id }}
+      ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+      # A fork PR's branch lives in the fork.
+      HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+    steps:
+      - name: Re-run jobs that never got a runner
+        run: |
+          set -euo pipefail
+          jobs=$(gh api "repos/$REPO/actions/runs/$RUN/attempts/$ATTEMPT/jobs?per_page=100" \
+            --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | "\(.id)\t\(.name)"')
+          starved=""; other=""
+          while IFS=$'\t' read -r id name; do
+            [ -n "$id" ] || continue
+            if gh api "repos/$REPO/check-runs/$id/annotations" --jq '.[].message' \
+                 | grep -q "not acquired by Runner"; then
+              starved+="$name, "
+            else
+              other+="$name, "
+            fi
+          done <<< "$jobs"
+          [ -n "$starved" ] || { echo "No job was left without a runner; nothing to retry."; exit 0; }
+          echo "No runner for: ${starved%, }"
+          [ -z "$other" ] || echo "Also failed (re-run with them, since they may have waited on those): ${other%, }"
+          # Give capacity time to come back, longer after each attempt.
+          sleep $((300 * ATTEMPT))
+          # A newer commit (pushed before or during the wait) has its own run;
+          # re-running this one could cancel it through the concurrency group.
+          branch=$(jq -rn --arg b "$BRANCH" '$b | @uri')   # e.g. a % or # in the name
+          head=$(gh api "repos/$HEAD_REPO/branches/$branch" --jq .commit.sha 2>/dev/null || true)
+          [ "$head" = "$SHA" ] || { echo "$BRANCH has moved on from ${SHA:0:7}; not retrying."; exit 0; }
+          gh api -X POST "repos/$REPO/actions/runs/$RUN/rerun-failed-jobs" >/dev/null
+          echo "::notice::Re-ran the failed jobs of run $RUN (attempt $((ATTEMPT + 1)) of 4)."
