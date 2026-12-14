@@ -30,8 +30,9 @@
                                   checks, Export Report… saves the JSON,
                                   "setting up" before the first run and
                                   "needs IT" after a failed one. A bad
-                                  exported report fails; the state backup
-                                  goes in a mktemp directory.
+                                  (or empty) exported report fails without
+                                  printing it; the state backup goes in a
+                                  mktemp directory.
  4.0.0     2026-11-22   joshua    Waits for each step instead of fixed
                         claude    sleeps: the app, its window, the reveal,
                                   the agent and its menu. Typed fields are
@@ -426,10 +427,11 @@ REPORT=/Users/Shared/laps-report.json; rm -f "$REPORT"
 ax_find "$APP_PID" AXButton "Export Report" press; sleep 2
 ui "tell application \"System Events\" to keystroke \"g\" using {command down, shift down}"; sleep 1
 keys "$REPORT"; sleep 0.5; key_code 36; sleep 1; key_code 36
-wait_for 10 test -s "$REPORT"
-if [ -s "$REPORT" ]; then
-    python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["account"]==sys.argv[2] and "password" not in d, d' "$REPORT" "$ACCT" \
-        && pass "Export Report… saved the -status JSON (no password)" || fail "Export Report… saved a bad report: $(head -c 400 "$REPORT")"
+wait_for 10 test -e "$REPORT"
+if [ -e "$REPORT" ]; then
+    # Never print the report: if it held a password, the CI log would too.
+    python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if d.get("account")==sys.argv[2] and "password" not in d else 1)' "$REPORT" "$ACCT" 2>/dev/null \
+        && pass "Export Report… saved the -status JSON (no password)" || fail "Export Report… saved a report that is empty, not JSON, for another account or holds a password"
 else
     echo "::warning::Export Report… did not save $REPORT (save panel automation)"
 fi
