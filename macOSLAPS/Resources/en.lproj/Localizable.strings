@@ -55,3 +55,4 @@
 "Warning" = "Warning";
 "Setting up password protection" = "Setting up password protection";
 "macOSLAPS hasn't finished its first check on this Mac yet. This usually takes a few minutes after it is installed." = "macOSLAPS hasn't finished its first check on this Mac yet. This usually takes a few minutes after it is installed.";
+"The status from the macOSLAPS service could not be read." = "The status from the macOSLAPS service could not be read.";

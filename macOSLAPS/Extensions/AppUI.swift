@@ -339,8 +339,14 @@ struct StatusView: View {
     var body: some View {
         if let report = model.report {
             summary(report)
-        } else if let message = model.message {
-            Text(message).foregroundColor(.secondary).frame(maxWidth: .infinity)
+        } else if model.message != nil || !model.status.isEmpty {
+            // The service didn't answer, or answered with a status this app can't read.
+            VStack(spacing: 10) {
+                Text(model.message ?? AppUI.t("The status from the macOSLAPS service could not be read."))
+                    .foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+                Button(AppUI.t("Check Again")) { model.message = nil; model.refresh() }
+            }
+            .frame(maxWidth: .infinity)
         } else {
             ProgressView().frame(maxWidth: .infinity)
         }

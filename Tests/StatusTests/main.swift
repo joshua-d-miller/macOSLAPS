@@ -116,6 +116,7 @@ expect(verdict(report(["passwordVerifies": false])) == .needsIT, "stored passwor
 expect(verdict(report(["externalChange": iso(days: -1)])) == .needsIT, "changed outside macOSLAPS: needs IT")
 expect(verdict(report(["escrow": "error"])) == .needsIT, "unusable escrow certificates: needs IT")
 expect(verdict(report(["escrowCertificatesExpire": iso(days: -2)])) == .needsIT, "expired escrow certificate: needs IT")
+expect(verdict(report(["escrowCertificatesExpire": iso(days: -2.0 / 24)])) == .needsIT, "certificate expired 2 hours ago: needs IT, not \"expires in 0 days\"")
 expect(verdict(report(["unapprovedAdmins": ["eve"]])) == .needsIT, "admins not in ApprovedAdmins: needs IT")
 expect(verdict(report(["passwordIsFirstPass": true])) == .needsIT, "still on FirstPass: needs IT")
 

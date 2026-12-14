@@ -27,7 +27,8 @@
  4.0.0     2026-12-14   joshua    deadline.plist (the menu bar) only in
                         claude    device mode; -status -v keeps its marks
                                   now that the app shares its checks;
-                                  -status installedAt.
+                                  -status installedAt; each run removes or
+                                  republishes deadline.plist for the mode.
  4.0.0     2026-12-01   joshua    The reveal-backoff check times the wait
                         claude    from the wrong codes, not from -status
                                   (failed on a slow runner).
@@ -959,6 +960,11 @@ defaults write "$DOMAIN" RetrievalMode -string device
 "$LAPS" -expireIn 2h >/dev/null 2>&1
 [ "$(stat -f %Lp "$DL" 2>/dev/null)" = 644 ] && python3 -c 'import plistlib,sys; d=plistlib.load(open(sys.argv[1],"rb")); assert d["account"]==sys.argv[2] and d["rotatesAt"], d' "$DL" "$ACCT" \
     && pass "deadline.plist published (644, account, rotatesAt)" || fail "deadline.plist: $(ls -l "$DL" 2>&1)"
+# A mode change during a deadline: the next run removes or republishes the file.
+defaults write "$DOMAIN" RetrievalMode -string escrow; "$LAPS" >/dev/null 2>&1
+[ ! -e "$DL" ] && pass "switched to escrow: the next run removes deadline.plist" || fail "escrow mode kept a stale deadline.plist"
+defaults write "$DOMAIN" RetrievalMode -string device; "$LAPS" >/dev/null 2>&1
+[ -e "$DL" ] && pass "switched back to device: the next run republishes deadline.plist" || fail "device mode did not republish deadline.plist"
 "$LAPS" -expireIn 0 >/dev/null 2>&1; "$LAPS" >/dev/null 2>&1
 [ ! -e "$DL" ] && pass "deadline.plist removed after rotation" || fail "deadline.plist left after rotation"
 defaults write "$DOMAIN" RetrievalMode -string escrow

@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2017-06-13
- Updated:   2026-11-30
+ Updated:   2026-12-14
 
  Purpose:
      The macOSLAPS command. Reads the arguments, moves a password stored
@@ -21,6 +21,9 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-14   joshua    Each run removes or republishes the menu
+                        claude    bar's deadline.plist for RetrievalMode
+                                  (an upgrade or a mode change).
  4.0.0     2026-11-30   joshua    SecretOutput writes the passwords people ask
                         claude    for (-read, -reveal, -escrow);
                                   KeychainService.save. The -getPassword
@@ -678,6 +681,8 @@ func macOSLAPS() {
     Ownership.exitIfStopped()
     MDMAccounts.checkManagedAccount()
     AdminGroup.check()
+    // The menu bar's deadline file follows RetrievalMode (an upgrade or a mode change).
+    Reveal.publishDeadline()
     // A reveal or -expireIn deadline that has passed forces this run to rotate.
     Reveal.endOfGraceIfDue()
     if Reveal.deviceMode {

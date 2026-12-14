@@ -29,7 +29,9 @@
                         claude    matches -status -v, Details lists the
                                   checks, Export Report… saves the JSON,
                                   "setting up" before the first run and
-                                  "needs IT" after a failed one.
+                                  "needs IT" after a failed one. A bad
+                                  exported report fails; the state backup
+                                  goes in a mktemp directory.
  4.0.0     2026-11-22   joshua    Waits for each step instead of fixed
                         claude    sleeps: the app, its window, the reveal,
                                   the agent and its menu. Typed fields are
@@ -196,7 +198,7 @@ window_text() {
             end try
         end repeat
         return out
-    end tell" 2>/dev/null
+    end tell" 2>&1
 }
 # open_escrow_window: opens the app and sets APP_PID and WIN.
 open_escrow_window() {
@@ -425,12 +427,16 @@ ax_find "$APP_PID" AXButton "Export Report" press; sleep 2
 ui "tell application \"System Events\" to keystroke \"g\" using {command down, shift down}"; sleep 1
 keys "$REPORT"; sleep 0.5; key_code 36; sleep 1; key_code 36
 wait_for 10 test -s "$REPORT"
-python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["account"]==sys.argv[2] and "password" not in d, d' "$REPORT" "$ACCT" 2>/dev/null \
-    && pass "Export Report… saved the -status JSON (no password)" || echo "::warning::Export Report… did not save $REPORT (save panel automation)"
+if [ -s "$REPORT" ]; then
+    python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["account"]==sys.argv[2] and "password" not in d, d' "$REPORT" "$ACCT" \
+        && pass "Export Report… saved the -status JSON (no password)" || fail "Export Report… saved a bad report: $(head -c 400 "$REPORT")"
+else
+    echo "::warning::Export Report… did not save $REPORT (save panel automation)"
+fi
 quit_app
 # Before the first run finishes: an account that doesn't exist yet and no run
 # recorded shows "setting up", not a problem.
-cp -p /var/db/macoslaps/state.plist /tmp/laps-state.plist
+STATEDIR=$(mktemp -d); cp -p /var/db/macoslaps/state.plist "$STATEDIR/state.plist"
 defaults write "$DOM" LocalAdminAccount -string notyetcreated
 plutil -remove lastRun /var/db/macoslaps/state.plist >/dev/null 2>&1
 plutil -remove lastResult /var/db/macoslaps/state.plist >/dev/null 2>&1
@@ -448,7 +454,7 @@ open_escrow_window
 grep -q "Password rotation needs IT" <<< "$(window_text "$APP_PID")" && pass "after a failed run: needs IT" || fail "after a failed run: no \"needs IT\""
 quit_app
 defaults write "$DOM" LocalAdminAccount -string "$ACCT"
-cp -p /tmp/laps-state.plist /var/db/macoslaps/state.plist
+cp -p "$STATEDIR/state.plist" /var/db/macoslaps/state.plist; rm -rf "$STATEDIR"
 launchctl kickstart -k system/com.joshua-d-miller.macoslaps-service >/dev/null 2>&1
 
 # ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #

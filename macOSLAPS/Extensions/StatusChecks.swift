@@ -23,7 +23,8 @@
  4.0.0     2026-12-14   joshua    New file: moved from Status.swift; the
                         claude    verdict (protected, setting up before the
                                   first run for up to 24 hours after
-                                  install, needs IT); installedAt.
+                                  install, needs IT); installedAt. A
+                                  certificate that expired today fails.
 ===============================================================================
 */
 
@@ -245,7 +246,7 @@ enum StatusChecks {
         }
         if let expires = report.escrowRecipientsExpire.flatMap(iso.date(from:)) {
             let days = Int(expires.timeIntervalSinceNow / 86400)
-            if days < 0 { line(false, "An escrow certificate has expired", "Replace it in EscrowCertificates.") }
+            if expires < Date() { line(false, "An escrow certificate has expired", "Replace it in EscrowCertificates.") }
             else if days < 30 { warn("An escrow certificate expires in \(days) day(s) (\(report.escrowRecipientsExpire!)).") }
         }
         if let result = report.lastResult {
