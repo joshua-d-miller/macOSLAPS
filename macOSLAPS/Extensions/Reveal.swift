@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-11-11
- Updated:   2026-11-30
+ Updated:   2026-12-14
 
  Purpose:
      Device mode (RetrievalMode device): the MDM gets a reveal code
@@ -30,6 +30,9 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-14   joshua    deadline.plist (the menu bar countdown) only
+                        claude    in device mode: escrow Macs show nothing,
+                                  even during an -expireIn deadline.
  4.0.0     2026-11-30   joshua    The password goes through SecretOutput;
                         claude    KeychainService.save.
  4.0.0     2026-11-17   joshua    After five wrong codes reveals wait (1
@@ -187,11 +190,12 @@ enum Reveal {
     /// Non-secret, world-readable copy of the deadline for the menu bar agent (which runs as
     /// the user and can't read the root-only state): account, rotatesAt, action, reason,
     /// revealedAt. Removed when there is no deadline. Called whenever rotatesAt changes.
+    /// Device mode only: an escrow Mac stays silent, even during an -expireIn deadline.
     static let deadlineFile = "/Library/Application Support/macOSLAPS/deadline.plist"
     static func publishDeadline() {
         guard getuid() == 0 else { return }
         let fm = FileManager.default
-        guard let at = RunState.value("rotatesAt") else {
+        guard deviceMode, let at = RunState.value("rotatesAt") else {
             try? fm.removeItem(atPath: deadlineFile)
             return
         }
