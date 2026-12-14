@@ -38,6 +38,10 @@
                                   escrow mode removes the deadline. A
                                   successful refresh clears "did not
                                   answer"; only the latest refresh counts.
+                                  Done says so when the change fails; an
+                                  unreadable deadline is retried; before
+                                  the service answers, the local
+                                  RetrievalMode picks the view.
  4.0.0     2026-11-22   joshua    Opening the app while the menu bar agent
                         claude    runs shows the window: the agent (same
                                   bundle) gets the reopen and starts a
@@ -158,7 +162,9 @@ final class AppModel: ObservableObject {
     private var clearToken = 0
 
     var account : String { status["account"] as? String ?? Constants.local_admin }
-    var deviceMode : Bool { (status["retrievalMode"] as? String) == "device" }
+    // Before the service answers (or if it can't), the local setting decides, so a
+    // device-mode Mac keeps its reveal form.
+    var deviceMode : Bool { (status["retrievalMode"] as? String).map { $0 == "device" } ?? Reveal.deviceMode }
     var deadline : Date? { (status["rotatesAt"] as? String).flatMap(RunState.iso.date(from:)) ?? worksUntil }
 
     private var refreshes = 0
@@ -538,6 +544,8 @@ final class AgentDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCe
 
     func tick() {
         guard let d = Agent.read() else {
+            // There but unreadable (mid-write): try again next tick, don't treat it as gone.
+            if FileManager.default.fileExists(atPath: Reveal.deadlineFile) { return }
             // Gone at (or near) its deadline, or after Done, in device mode: rotated. Gone
             // after a switch to escrow mode (even after Done): the change may still wait.
             // This process has run for hours: drop cached settings to see a mode switch.
@@ -595,9 +603,12 @@ final class AgentDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCe
     }
 
     @objc func rotateNow() {
-        doneChosen = true
         DispatchQueue.global().async {
-            _ = Service.call(timeout: 30) { (s: MacOSLAPSServiceProtocol, done: @escaping (Bool) -> Void) in s.rotateNow { done($0) } }
+            let ok : Bool? = Service.call(timeout: 30) { (s: MacOSLAPSServiceProtocol, done: @escaping (Bool) -> Void) in s.rotateNow { done($0) } }
+            DispatchQueue.main.async {
+                if ok == true { self.doneChosen = true }
+                else { self.notify(AppUI.t("The password could not be changed now. It still changes at the time shown.")) }
+            }
         }
     }
 
