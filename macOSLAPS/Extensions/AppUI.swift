@@ -35,7 +35,9 @@
                                   Details, Export Report… saves -status.
                                   The agent says "the password has changed"
                                   only when it did, not after a switch to
-                                  escrow mode removes the deadline.
+                                  escrow mode removes the deadline. A
+                                  successful refresh clears "did not
+                                  answer".
  4.0.0     2026-11-22   joshua    Opening the app while the menu bar agent
                         claude    runs shows the window: the agent (same
                                   bundle) gets the reopen and starts a
@@ -166,7 +168,11 @@ final class AppModel: ObservableObject {
             let report = json.flatMap(StatusChecks.report(fromJSON:))
             DispatchQueue.main.async {
                 self.report = report
-                if let p = parsed { self.status = p } else { self.message = AppUI.t("The macOSLAPS service did not answer.") }
+                let noAnswer = AppUI.t("The macOSLAPS service did not answer.")
+                if let p = parsed {
+                    self.status = p
+                    if self.message == noAnswer { self.message = nil }   // an earlier failure, now stale
+                } else { self.message = noAnswer }
             }
         }
     }

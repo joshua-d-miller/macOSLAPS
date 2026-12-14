@@ -408,7 +408,8 @@ TEXT=$(window_text "$APP_PID"); echo "$TEXT" | sed 's/^/  window: /'
 # System Events can't read the SwiftUI title, so each verdict is told by the line under it.
 if "$LAPS" -status -v 2>/dev/null | grep -q '^❌'; then WANT="Something is stopping the password"; else WANT="changes automatically and is stored safely by IT"; fi
 grep -q "$WANT" <<< "$TEXT" && pass "escrow mode: the window says \"$WANT\" like -status -v" || fail "escrow mode: expected \"$WANT\" in the window"
-! grep -q "Enter the reveal code" <<< "$TEXT" && pass "escrow mode: no reveal code entry" || fail "escrow mode shows the reveal entry"
+# Only meaningful when the window was read at all (the verdict line is there).
+grep -q "$WANT" <<< "$TEXT" && ! grep -q "Enter the reveal code" <<< "$TEXT" && pass "escrow mode: no reveal code entry" || fail "escrow mode shows the reveal entry"
 # Details lists the -status -v checks.
 # SwiftUI's disclosure chevron has no label: press the window's only triangle.
 ax_find "$APP_PID" AXDisclosureTriangle 1 press; sleep 1
