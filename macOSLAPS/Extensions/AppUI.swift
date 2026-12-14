@@ -33,6 +33,9 @@
  4.0.0     2026-12-14   joshua    Escrow mode: a status window (protected /
                         claude    needs IT), the -status -v checks under
                                   Details, Export Report… saves -status.
+                                  The agent says "the password has changed"
+                                  only when it did, not after a switch to
+                                  escrow mode removes the deadline.
  4.0.0     2026-11-22   joshua    Opening the app while the menu bar agent
                         claude    runs shows the window: the agent (same
                                   bundle) gets the reopen and starts a
@@ -485,6 +488,7 @@ final class AgentDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCe
     var warned = false
     var noticedReveal : Date?
     var requested = false
+    var doneChosen = false
     var last : Agent.Deadline?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -522,7 +526,9 @@ final class AgentDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCe
 
     func tick() {
         guard let d = Agent.read() else {
-            if let gone = last {
+            // Gone at (or near) its deadline, or after Done: rotated. Gone early without
+            // Done: a switch to escrow mode cleared it, and nothing changed.
+            if let gone = last, doneChosen || gone.rotatesAt.timeIntervalSinceNow < 120 {
                 notify(AppUI.t("Local Admin Account: %@. The password has changed.", gone.account))
             }
             item.map { NSStatusBar.system.removeStatusItem($0) }
@@ -575,6 +581,7 @@ final class AgentDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCe
     }
 
     @objc func rotateNow() {
+        doneChosen = true
         DispatchQueue.global().async {
             _ = Service.call(timeout: 30) { (s: MacOSLAPSServiceProtocol, done: @escaping (Bool) -> Void) in s.rotateNow { done($0) } }
         }

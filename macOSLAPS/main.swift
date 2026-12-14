@@ -678,11 +678,12 @@ func macOSLAPS() {
     }
     RunLock.acquire()
     RunState.begin()
+    // The menu bar's deadline file follows RetrievalMode (an upgrade or a mode change),
+    // even on a run that stops early below.
+    Reveal.publishDeadline()
     Ownership.exitIfStopped()
     MDMAccounts.checkManagedAccount()
     AdminGroup.check()
-    // The menu bar's deadline file follows RetrievalMode (an upgrade or a mode change).
-    Reveal.publishDeadline()
     // A reveal or -expireIn deadline that has passed forces this run to rotate.
     Reveal.endOfGraceIfDue()
     if Reveal.deviceMode {
