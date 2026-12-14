@@ -528,6 +528,8 @@ final class AgentDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCe
         guard let d = Agent.read() else {
             // Gone at (or near) its deadline in device mode, or after Done: rotated. Gone
             // after a switch to escrow mode: the change may still wait, so say nothing.
+            // This process has run for hours: drop cached settings to see a mode switch.
+            [preferenceDomain, legacyPreferenceDomain].forEach { _ = CFPreferencesAppSynchronize($0 as CFString) }
             if let gone = last, doneChosen || (Reveal.deviceMode && gone.rotatesAt.timeIntervalSinceNow < 120) {
                 notify(AppUI.t("Local Admin Account: %@. The password has changed.", gone.account))
             }
