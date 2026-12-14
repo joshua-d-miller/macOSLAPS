@@ -526,9 +526,9 @@ final class AgentDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCe
 
     func tick() {
         guard let d = Agent.read() else {
-            // Gone at (or near) its deadline, or after Done: rotated. Gone early without
-            // Done: a switch to escrow mode cleared it, and nothing changed.
-            if let gone = last, doneChosen || gone.rotatesAt.timeIntervalSinceNow < 120 {
+            // Gone at (or near) its deadline in device mode, or after Done: rotated. Gone
+            // after a switch to escrow mode: the change may still wait, so say nothing.
+            if let gone = last, doneChosen || (Reveal.deviceMode && gone.rotatesAt.timeIntervalSinceNow < 120) {
                 notify(AppUI.t("Local Admin Account: %@. The password has changed.", gone.account))
             }
             item.map { NSStatusBar.system.removeStatusItem($0) }
