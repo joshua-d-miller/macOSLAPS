@@ -91,6 +91,15 @@ let fresh = report(["passwordStored": false, "passwordVerifies": NSNull(), "last
                     "lastRun": NSNull(), "lastResult": NSNull(), "lastSuccess": NSNull()])
 expect(failing(fresh).map(\.text) == ["A macOSLAPS password is stored"], "fresh install: only the stored-password check fails")
 expect(verdict(fresh) == .settingUp, "fresh install: setting up")
+let justInstalled = report(["passwordStored": false, "passwordVerifies": NSNull(), "lastResult": NSNull(), "lastRun": NSNull(),
+                             "installedAt": iso(days: -2.0 / 24)])
+expect(verdict(justInstalled) == .settingUp, "installed 2 hours ago, no run yet: setting up")
+let stuck = report(["passwordStored": false, "passwordVerifies": NSNull(), "lastResult": NSNull(), "lastRun": NSNull(),
+                    "installedAt": iso(days: -25.0 / 24)])
+expect(verdict(stuck) == .needsIT, "installed 25 hours ago and still no run: needs IT")
+expect(StatusChecks.verdict(stuck, StatusChecks.checks(stuck), now: Date().addingTimeInterval(-2 * 3600)) == .settingUp,
+       "the 24-hour limit is measured from now (23 hours after install: setting up)")
+expect(verdict(report(["installedAt": iso(days: -400)])) == .protected, "an old install that is healthy stays protected")
 let freshNoAccount = report(["accountExists": false, "accountIsAdmin": NSNull(), "passwordStored": false,
                              "passwordVerifies": NSNull(), "lastResult": NSNull(), "lastRun": NSNull()])
 expect(verdict(freshNoAccount) == .settingUp, "before the first run, a missing account is still setting up")

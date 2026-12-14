@@ -18,7 +18,8 @@
  -------   ----------   -------   --------------------------------------------
  4.0.0     2026-12-14   joshua    StatusReport, the JSON and the -status -v
                         claude    checks moved to StatusChecks.swift (shared
-                                  with the app window, unit tested).
+                                  with the app window, unit tested);
+                                  installedAt from the pkg receipt.
  4.0.0     2026-11-30   joshua    escrowRecipients and escrowRecipientsExpire,
                         claude    still published as escrowCertificates and
                                   escrowCertificatesExpire; one json() for
@@ -50,6 +51,12 @@ enum Status {
     private static func shell(_ path: String, _ args: [String]) -> String {
         guard FileManager.default.isExecutableFile(atPath: path) else { return "" }
         return Shell.run(launchPath: path, arguments: args)
+    }
+
+    /// The app's pkg receipt, else the app's creation date (an app copied without a pkg).
+    private static func installDate() -> Date? {
+        let receipt = NSDictionary(contentsOfFile: "/var/db/receipts/com.joshua-d-miller.macoslaps.plist")?["InstallDate"] as? Date
+        return receipt ?? (try? FileManager.default.attributesOfItem(atPath: Bundle.main.bundlePath))?[.creationDate] as? Date
     }
 
     static func collect() -> StatusReport {
@@ -135,6 +142,7 @@ enum Status {
             lastResult: RunState.lastRun().result,
             lastMessage: RunState.lastRun().message,
             lastSuccess: RunState.lastRun().success,
+            installedAt: installDate().map { RunState.iso.string(from: $0) },
             settingsDomain: prefs.domain,
             settingsSource: prefs.source.rawValue,
             osVersion: "\(osv.majorVersion).\(osv.minorVersion).\(osv.patchVersion)",

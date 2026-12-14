@@ -22,7 +22,8 @@
  -------   ----------   -------   --------------------------------------------
  4.0.0     2026-12-14   joshua    New file: moved from Status.swift; the
                         claude    verdict (protected, setting up before the
-                                  first run, needs IT).
+                                  first run for up to 24 hours after
+                                  install, needs IT); installedAt.
 ===============================================================================
 */
 
@@ -68,6 +69,8 @@ struct StatusReport: Codable {
     var lastResult: String?
     var lastMessage: String?
     var lastSuccess: String?
+    /// When this package was installed (its pkg receipt, else the app's creation date).
+    var installedAt: String?
     var settingsDomain: String
     var settingsSource: String
     var osVersion: String
@@ -268,10 +271,16 @@ enum StatusChecks {
     /// What the escrow-mode window tells the user.
     enum Verdict: Equatable { case protected, settingUp, needsIT }
 
-    /// A failing check means IT is needed, unless no run has finished yet: right after
-    /// install the password isn't stored until the first run, which is expected.
-    static func verdict(_ report: StatusReport, _ checks: [Check]) -> Verdict {
+    /// How long "setting up" may last after install before it counts as a problem.
+    static let settingUpLimit : TimeInterval = 24 * 3600
+
+    /// A failing check means IT is needed, unless no run has finished yet and the install
+    /// is under a day old: right after install the password isn't stored until the first
+    /// run, which is expected. An unknown install date stays "setting up".
+    static func verdict(_ report: StatusReport, _ checks: [Check], now: Date = Date()) -> Verdict {
         guard checks.contains(where: { $0.kind == .fail }) else { return .protected }
-        return report.lastResult == nil ? .settingUp : .needsIT
+        guard report.lastResult == nil else { return .needsIT }
+        let installed = report.installedAt.flatMap(iso.date(from:))
+        return installed.map { now.timeIntervalSince($0) > settingUpLimit } == true ? .needsIT : .settingUp
     }
 }

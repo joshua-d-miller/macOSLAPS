@@ -26,7 +26,8 @@
  -------   ----------   -------   --------------------------------------------
  4.0.0     2026-12-14   joshua    deadline.plist (the menu bar) only in
                         claude    device mode; -status -v keeps its marks
-                                  now that the app shares its checks.
+                                  now that the app shares its checks;
+                                  -status installedAt.
  4.0.0     2026-12-01   joshua    The reveal-backoff check times the wait
                         claude    from the wrong codes, not from -status
                                   (failed on a slow runner).
@@ -471,6 +472,7 @@ python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["accountExists"
 grep -q "The stored password works" /tmp/laps-status.txt && pass "-status -v checklist" || fail "-status -v missing checks"
 grep -q "^✅ Local admin account" /tmp/laps-status.txt && grep -q "^ℹ️  Escrow: " /tmp/laps-status.txt \
     && pass "-status -v marks (✅ checks, ℹ️ facts)" || fail "-status -v lost its marks"
+[ -n "$(jget "$("$LAPS" -status)" installedAt)" ] && pass "-status installedAt (from the pkg receipt)" || fail "-status has no installedAt"
 echo "::endgroup::"
 
 # ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
