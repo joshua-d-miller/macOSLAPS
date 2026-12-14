@@ -33,7 +33,7 @@
                                   (or empty) exported report fails without
                                   printing it; the state backup goes in a
                                   mktemp directory. window_text reads
-                                  descriptions too (SwiftUI titles), and
+                                  headings too (SwiftUI titles), and
                                   ax_find takes a name with spaces.
  4.0.0     2026-11-22   joshua    Waits for each step instead of fixed
                         claude    sleeps: the app, its window, the reveal,
@@ -171,9 +171,12 @@ window_text() {
             try
                 set out to out & (value of e as text) & linefeed
             end try
-            -- A SwiftUI title (isHeader) has no value: its text is the description.
+            -- A SwiftUI title (isHeader) has no value: its text is in AXTitle or AXDescription.
             try
-                set out to out & (description of e as text) & linefeed
+                if role of e is \"AXHeading\" then set out to out & (value of attribute \"AXTitle\" of e as text) & linefeed
+            end try
+            try
+                if role of e is \"AXHeading\" then set out to out & (value of attribute \"AXDescription\" of e as text) & linefeed
             end try
         end repeat
         return out
@@ -420,7 +423,8 @@ WIN=$(window_of "$APP_PID" 0); [ -n "$WIN" ] && shot 11-window-escrow-details "$
 need 11-window-escrow-details
 # Export Report… saves the -status JSON where the user picks (Go to Folder in the panel).
 REPORT=/Users/Shared/laps-report.json; rm -f "$REPORT"
-ax_find "$APP_PID" AXButton "Export Report" press; sleep 2
+# SwiftUI buttons carry no title: Export Report… is the first (OK is second).
+ax_find "$APP_PID" AXButton 1 press; sleep 2
 ui "tell application \"System Events\" to keystroke \"g\" using {command down, shift down}"; sleep 1
 keys "$REPORT"; sleep 0.5; key_code 36; sleep 1; key_code 36
 wait_for 10 test -e "$REPORT"
