@@ -32,7 +32,9 @@
                                   "needs IT" after a failed one. A bad
                                   (or empty) exported report fails without
                                   printing it; the state backup goes in a
-                                  mktemp directory.
+                                  mktemp directory. window_text reads
+                                  descriptions too (SwiftUI titles), and
+                                  ax_find takes a name with spaces.
  4.0.0     2026-11-22   joshua    Waits for each step instead of fixed
                         claude    sleeps: the app, its window, the reveal,
                                   the agent and its menu. Typed fields are
@@ -161,12 +163,17 @@ enter() {
 revealed_by() {   # the state file records a reveal by $1 with reason $2
     python3 -c 'import plistlib,sys; h=plistlib.load(open("/var/db/macoslaps/state.plist","rb")).get("revealHistory",[]); sys.exit(0 if any(sys.argv[1] in x and sys.argv[2] in x for x in h) else 1)' "$1" "$2"
 }
+# window_text <pid>: every value and label in the app's window, one per line.
 window_text() {
     as_gui osascript -e "tell application \"System Events\" to tell (first process whose unix id is $1)
         set out to \"\"
         repeat with e in (get entire contents of window 1)
             try
                 set out to out & (value of e as text) & linefeed
+            end try
+            -- A SwiftUI title (isHeader) has no value: its text is the description.
+            try
+                set out to out & (description of e as text) & linefeed
             end try
         end repeat
         return out
@@ -189,18 +196,6 @@ agent_facts() {
 agent_window() { as_gui /tmp/wininfo | awk -F'\t' -v p="$1" -v l="$2" '$3==p && $2>=l {print $1; exit}'; }
 has_agent_window() { [ -n "$(agent_window "$1" "$2")" ]; }
 
-# window_text <pid>: every label in the app's window, one per line.
-window_text() {
-    as_gui osascript -e "tell application \"System Events\" to tell (first process whose unix id is $1)
-        set out to \"\"
-        repeat with e in (get entire contents of window 1)
-            try
-                if role of e is \"AXStaticText\" then set out to out & (value of e as text) & linefeed
-            end try
-        end repeat
-        return out
-    end tell" 2>&1
-}
 # open_escrow_window: opens the app and sets APP_PID and WIN.
 open_escrow_window() {
     as_gui open "$APP"
@@ -218,7 +213,7 @@ ax_find() {  # $1 pid, $2 role, $3 index or name, $4 action (focus/press)
             if role of e is \"$2\" then set end of hits to e
         end repeat
         if \"$3\" is in \"0123456789\" then
-            set t to item ($3 as integer) of hits
+            set t to item (\"$3\" as integer) of hits
         else
             set t to missing value
             repeat with e in hits
@@ -417,7 +412,8 @@ if "$LAPS" -status -v 2>/dev/null | grep -q '^❌'; then WANT="Password rotation
 grep -q "$WANT" <<< "$TEXT" && pass "escrow mode: the window says \"$WANT\" like -status -v" || fail "escrow mode: expected \"$WANT\" in the window"
 ! grep -q "Enter the reveal code" <<< "$TEXT" && pass "escrow mode: no reveal code entry" || fail "escrow mode shows the reveal entry"
 # Details lists the -status -v checks.
-ax_find "$APP_PID" AXDisclosureTriangle Details press; sleep 1
+# SwiftUI's disclosure chevron has no label: press the window's only triangle.
+ax_find "$APP_PID" AXDisclosureTriangle 1 press; sleep 1
 grep -q "Local admin account $ACCT exists" <<< "$(window_text "$APP_PID")" \
     && pass "Details lists the -status -v checks" || fail "Details did not show the checks"
 WIN=$(window_of "$APP_PID" 0); [ -n "$WIN" ] && shot 11-window-escrow-details "$WIN"
