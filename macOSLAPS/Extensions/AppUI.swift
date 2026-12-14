@@ -607,7 +607,8 @@ final class AgentDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCe
             let ok : Bool? = Service.call(timeout: 30) { (s: MacOSLAPSServiceProtocol, done: @escaping (Bool) -> Void) in s.rotateNow { done($0) } }
             DispatchQueue.main.async {
                 if ok == true { self.doneChosen = true }
-                else { self.notify(AppUI.t("The password could not be changed now. It still changes at the time shown.")) }
+                // The reply can't say whether rotation already happened: re-read the deadline, claim nothing.
+                else { self.tick(); self.notify(AppUI.t("The password could not be changed from here. Open macOSLAPS to see when it changes.")) }
             }
         }
     }
