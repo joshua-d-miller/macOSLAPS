@@ -37,7 +37,7 @@
                                   only when it did, not after a switch to
                                   escrow mode removes the deadline. A
                                   successful refresh clears "did not
-                                  answer".
+                                  answer"; only the latest refresh counts.
  4.0.0     2026-11-22   joshua    Opening the app while the menu bar agent
                         claude    runs shows the window: the agent (same
                                   bundle) gets the reopen and starts a
@@ -161,12 +161,18 @@ final class AppModel: ObservableObject {
     var deviceMode : Bool { (status["retrievalMode"] as? String) == "device" }
     var deadline : Date? { (status["rotatesAt"] as? String).flatMap(RunState.iso.date(from:)) ?? worksUntil }
 
+    private var refreshes = 0
+
+    /// Call on the main thread. Only the latest request's answer is shown.
     func refresh() {
+        refreshes += 1
+        let mine = refreshes
         DispatchQueue.global().async {
             let json : String? = Service.call(timeout: 30) { s, done in s.status { done($0) } }
             let parsed = json.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
             let report = json.flatMap(StatusChecks.report(fromJSON:))
             DispatchQueue.main.async {
+                guard mine == self.refreshes else { return }
                 self.report = report
                 let noAnswer = AppUI.t("The macOSLAPS service did not answer.")
                 if let p = parsed {
