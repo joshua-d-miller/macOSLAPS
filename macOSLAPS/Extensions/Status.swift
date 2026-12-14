@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-11-10
- Updated:   2026-11-30
+ Updated:   2026-12-14
 
  Purpose:
      -status prints one line of JSON for an MDM inventory attribute or
@@ -16,6 +16,9 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-14   joshua    checks() builds the -status -v list for
+                        claude    both the command and the app's status
+                                  window; report(fromJSON:) reads -status back.
  4.0.0     2026-11-30   joshua    escrowRecipients and escrowRecipientsExpire,
                         claude    still published as escrowCertificates and
                                   escrowCertificatesExpire; one json() for
@@ -256,52 +259,53 @@ enum Status {
             rotateReason: RunState.value("rotateReason"))
     }
 
-    static func run(verbose: Bool) -> Never {
-        let report = collect()
-        if !verbose {
-            print(json(report))
-            exit(0)
-        }
+    /// One line of -status -v; the app's Details list shows all but .info.
+    struct Check {
+        enum Kind { case fail, warn, unknown, pass, info }
+        let kind: Kind
+        let text: String
+        let fix: String?
+    }
+
+    /// The -status -v checklist, in order. Shared by the command and the app window.
+    static func checks(_ report: StatusReport) -> [Check] {
+        var out : [Check] = []
         func line(_ ok: Bool?, _ text: String, _ fix: String? = nil) {
-            let mark = ok == nil ? "⚪️" : (ok! ? "✅" : "❌")
-            print("\(mark) \(text)" + ((ok == false && fix != nil) ? "\n     → \(fix!)" : ""))
+            out.append(Check(kind: ok == nil ? .unknown : (ok! ? .pass : .fail), text: text, fix: fix))
         }
-        func warnLine(_ text: String) { print("⚠️  \(text)") }
-        PreferenceStore.shared.emitNotices()
-        print("macOSLAPS \(report.version) status on macOS \(report.osVersion)\n")
-        print("Settings: \(report.settingsDomain) (\(report.settingsSource))")
-        print("Method: \(report.method)\(report.adSchema.map { " (ADSchema \($0))" } ?? "")\n")
+        func warn(_ text: String) { out.append(Check(kind: .warn, text: text, fix: nil)) }
+        func info(_ text: String) { out.append(Check(kind: .info, text: text, fix: nil)) }
         if let schema = report.adSchema, schema != "legacy" {
-            warnLine("ADSchema \(schema) is experimental in 4.0: not yet tested from a Mac against a production domain. Please report results.")
+            warn("ADSchema \(schema) is experimental in 4.0: not yet tested from a Mac against a production domain. Please report results.")
         }
         line(report.accountExists, "Local admin account \(report.account) exists",
              "Create the account, or set LocalAdminAccount to the right name.")
         if report.accountExists {
             line(report.accountIsAdmin, "\(report.account) is an administrator", "Add it to the admin group.")
-            print("ℹ️  Hidden from the login window: \(report.accountHidden == true ? "yes" : "no")")
+            info("Hidden from the login window: \(report.accountHidden == true ? "yes" : "no")")
             if report.secureToken == nil {
-                warnLine("Could not determine whether \(report.account) has a secureToken; rotation will require the current password.")
+                warn("Could not determine whether \(report.account) has a secureToken; rotation will require the current password.")
             } else if report.secureToken == true {
                 line(true, "\(report.account) has a secureToken (rotation needs the current password)")
             } else {
-                warnLine("\(report.account) has no secureToken: it can't unlock FileVault, but rotation is a simple reset.")
+                warn("\(report.account) has no secureToken: it can't unlock FileVault, but rotation is a simple reset.")
             }
         }
-        print("ℹ️  FileVault: \(report.fileVault == true ? "on" : "off")")
-        print("ℹ️  FileVault recovery key escrow profile installed: \(report.recoveryKeyEscrowProfile == true ? "yes" : "no")")
-        if let bt = report.bootstrapTokenEscrowed { print("ℹ️  Bootstrap Token escrowed to MDM: \(bt ? "yes" : "no")") }
+        info("FileVault: \(report.fileVault == true ? "on" : "off")")
+        info("FileVault recovery key escrow profile installed: \(report.recoveryKeyEscrowProfile == true ? "yes" : "no")")
+        if let bt = report.bootstrapTokenEscrowed { info("Bootstrap Token escrowed to MDM: \(bt ? "yes" : "no")") }
         if report.migration == "required" {
             line(false, "The password stored by an earlier macOSLAPS has been migrated",
                  RunState.value("migrationRequired") ?? "Run macOSLAPS -firstPass <current password>.")
         } else if report.migration == "migrated" {
-            print("ℹ️  Migrated from an earlier macOSLAPS (\(report.migratedFrom ?? "?")) on \(report.migratedAt ?? "?")")
+            info("Migrated from an earlier macOSLAPS (\(report.migratedFrom ?? "?")) on \(report.migratedAt ?? "?")")
         }
         line(report.passwordStored, "A macOSLAPS password is stored",
              "Run macOSLAPS -firstPass <current password> (secureToken) or macOSLAPS -resetPassword.")
         if report.passwordStored {
             line(report.passwordVerifies, "The stored password works for \(report.account)",
                  "The account and keychain disagree. Reset the account and run macOSLAPS -firstPass <password>.")
-            print("ℹ️  Last rotation: \(report.lastRotation ?? "unknown")   Expires: \(report.expires ?? "unknown")")
+            info("Last rotation: \(report.lastRotation ?? "unknown")   Expires: \(report.expires ?? "unknown")")
         }
         if report.passwordIsFirstPass == true {
             line(false, "\(report.account)'s password has been rotated away from FirstPass",
@@ -311,10 +315,10 @@ enum Status {
             line(false, "Escrow encryption is configured but unusable",
                  "Fix EscrowCertificates (RSA certificates, PEM or base64 DER). -escrow will not print the password until it is fixed.")
         }
-        print("ℹ️  Escrow: \(report.escrow)" + (report.escrowRecipients.isEmpty ? "" : " to \(report.escrowRecipients.count) certificate(s): \(report.escrowRecipients.joined(separator: ", "))"))
-        print("ℹ️  Inventory hook: \(report.inventoryHook)")
+        info("Escrow: \(report.escrow)" + (report.escrowRecipients.isEmpty ? "" : " to \(report.escrowRecipients.count) certificate(s): \(report.escrowRecipients.joined(separator: ", "))"))
+        info("Inventory hook: \(report.inventoryHook)")
         if !report.mdmAdmins.isEmpty {
-            print("ℹ️  Admin accounts your MDM created (never removed): \(report.mdmAdmins.joined(separator: ", "))")
+            info("Admin accounts your MDM created (never removed): \(report.mdmAdmins.joined(separator: ", "))")
         }
         if report.mdmAdminList.hasPrefix("unreadable") {
             line(false, "The list of admin accounts your MDM created can be read (\(report.mdmAdminList))",
@@ -329,7 +333,7 @@ enum Status {
                  "Find out what changed it (another LAPS tool or the MDM?). To manage the account again: macOSLAPS -firstPass <current password> -resetPassword.")
         }
         if report.retrievalMode == "device" {
-            print("ℹ️  Retrieval: device mode (reveal codes); code made \(report.revealCodeSet ?? "not yet")")
+            info("Retrieval: device mode (reveal codes); code made \(report.revealCodeSet ?? "not yet")")
             if report.fileVault == true {
                 line(report.recoveryKeyEscrowProfile, "Device mode: a FileVault recovery key escrow profile is installed",
                      "A reveal code can't unlock FileVault or the login window, and the MDM doesn't hold the password. Escrow the personal recovery key, or use RetrievalMode escrow.")
@@ -342,7 +346,7 @@ enum Status {
             }
         }
         if let at = report.rotatesAt {
-            print("ℹ️  The password changes at \(at) (\(report.rotateReason ?? "scheduled"))\(report.revealedAt.map { "; revealed \($0)" } ?? "")")
+            info("The password changes at \(at) (\(report.rotateReason ?? "scheduled"))\(report.revealedAt.map { "; revealed \($0)" } ?? "")")
         }
         if report.unapprovedAdmins.isEmpty {
             line(true, "Only approved accounts are admins (AdminGroupPolicy \(report.adminGroupPolicy))")
@@ -353,22 +357,55 @@ enum Status {
                           : "Not removed (\(report.elevationTool.map { "\($0) is installed" } ?? "AdminGroupPolicy report")). Add them to ApprovedAdmins, or remove them.")
         }
         if let demoted = report.demotedAdmins?.suffix(3), !demoted.isEmpty {
-            print("ℹ️  Recently removed from the admin group: \(demoted.joined(separator: "; "))")
+            info("Recently removed from the admin group: \(demoted.joined(separator: "; "))")
         }
-        print("ℹ️  Staged rotation: \(report.stagedRotation)")
+        info("Staged rotation: \(report.stagedRotation)")
         if report.pending {
-            print("ℹ️  A new password is staged since \(report.pendingSince ?? "?"): collected by the MDM \(report.pendingExports ?? 0) of \(report.pendingExportsNeeded ?? 0) time(s). It becomes the account's password after that.")
+            info("A new password is staged since \(report.pendingSince ?? "?"): collected by the MDM \(report.pendingExports ?? 0) of \(report.pendingExportsNeeded ?? 0) time(s). It becomes the account's password after that.")
         }
         if let expires = report.escrowRecipientsExpire.flatMap(RunState.iso.date(from:)) {
             let days = Int(expires.timeIntervalSinceNow / 86400)
             if days < 0 { line(false, "An escrow certificate has expired", "Replace it in EscrowCertificates.") }
-            else if days < 30 { warnLine("An escrow certificate expires in \(days) day(s) (\(report.escrowRecipientsExpire!)).") }
+            else if days < 30 { warn("An escrow certificate expires in \(days) day(s) (\(report.escrowRecipientsExpire!)).") }
         }
         if let result = report.lastResult {
             line(result != "failed", "Last run \(report.lastRun ?? "?"): \(result)" + (report.lastMessage.map { " — \($0)" } ?? ""),
                  "Check /Library/Logs/macOSLAPS.log (or log show --predicate 'subsystem == \"com.joshua-d-miller.macoslaps\"'). Last successful run: \(report.lastSuccess ?? "never").")
         } else {
-            print("ℹ️  No rotation run recorded yet on this build.")
+            info("No rotation run recorded yet on this build.")
+        }
+        return out
+    }
+
+    /// Reads the -status JSON back (the app gets it from the service).
+    static func report(fromJSON json: String) -> StatusReport? {
+        let decoder = JSONDecoder()
+        let original = Dictionary(uniqueKeysWithValues: publishedKeys.map { ($1, $0) })
+        decoder.keyDecodingStrategy = .custom { path in
+            let key = path.last?.stringValue ?? ""
+            return Key(stringValue: original[key] ?? key)
+        }
+        return try? decoder.decode(StatusReport.self, from: Data(json.utf8))
+    }
+
+    static func run(verbose: Bool) -> Never {
+        let report = collect()
+        if !verbose {
+            print(json(report))
+            exit(0)
+        }
+        PreferenceStore.shared.emitNotices()
+        print("macOSLAPS \(report.version) status on macOS \(report.osVersion)\n")
+        print("Settings: \(report.settingsDomain) (\(report.settingsSource))")
+        print("Method: \(report.method)\(report.adSchema.map { " (ADSchema \($0))" } ?? "")\n")
+        for c in checks(report) {
+            switch c.kind {
+            case .warn: print("⚠️  \(c.text)")
+            case .info: print("ℹ️  \(c.text)")
+            case .fail: print("❌ \(c.text)" + (c.fix.map { "\n     → \($0)" } ?? ""))
+            case .pass: print("✅ \(c.text)")
+            case .unknown: print("⚪️ \(c.text)")
+            }
         }
         exit(0)
     }

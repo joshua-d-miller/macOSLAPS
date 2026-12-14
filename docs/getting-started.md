@@ -77,6 +77,8 @@ Once installed, macOSLAPS appears in Applications:
 
 ![macOSLAPS in the Applications folder](images/icon-in-finder.png){ width=560 }
 
+In escrow mode (the default) users see nothing: no menu bar item, no notifications. If someone opens the app, it shows whether this Mac's password is protected or needs IT. **Details** lists the same checks as `macOSLAPS -status -v`, and **Export Report…** saves the `-status` JSON for your help desk. It never shows the password. The menu bar countdown appears only in device mode, after a reveal.
+
 Henri Kovanen's [MDM install script](https://github.com/joshua-d-miller/macOSLAPS/blob/main/integrations/install/macOSLAPS-Install.sh) installs, updates or uninstalls macOSLAPS from your MDM, and can also create the managed admin. Review its settings before you use it.
 
 ## 5. Collect the password in your MDM
