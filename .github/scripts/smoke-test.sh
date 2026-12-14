@@ -6,7 +6,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-11-08
- Updated:   2026-12-01
+ Updated:   2026-12-14
 
  Purpose:
      macOSLAPS smoke test for GitHub-hosted macOS runners. Exercises the
@@ -24,6 +24,11 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-14   joshua    deadline.plist (the menu bar) only in
+                        claude    device mode; -status -v keeps its marks
+                                  now that the app shares its checks;
+                                  -status installedAt; each run removes or
+                                  republishes deadline.plist for the mode.
  4.0.0     2026-12-01   joshua    The reveal-backoff check times the wait
                         claude    from the wrong codes, not from -status
                                   (failed on a slow runner).
@@ -466,6 +471,9 @@ python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["accountExists"
   && pass "-status JSON reports a working stored password" || fail "-status JSON unexpected: $ST"
 "$LAPS" -status -v | tee /tmp/laps-status.txt
 grep -q "The stored password works" /tmp/laps-status.txt && pass "-status -v checklist" || fail "-status -v missing checks"
+grep -q "^✅ Local admin account" /tmp/laps-status.txt && grep -q "^ℹ️  Escrow: " /tmp/laps-status.txt \
+    && pass "-status -v marks (✅ checks, ℹ️ facts)" || fail "-status -v lost its marks"
+[ -n "$(jget "$("$LAPS" -status)" installedAt)" ] && pass "-status installedAt (from the pkg receipt)" || fail "-status has no installedAt"
 echo "::endgroup::"
 
 # ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
@@ -943,13 +951,23 @@ touch -t "$(date -v-10M +%Y%m%d%H%M.%S)" "$REQ/stale-request"; sleep 6
     && python3 -c 'import json,sys,datetime as D; d=json.loads(sys.argv[1]); r=D.datetime.fromisoformat(d["rotatesAt"]); assert (r-D.datetime.now(r.tzinfo)).total_seconds() > 3600, d' "$("$LAPS" -status)" \
     && pass "a request older than the deadline is removed and ignored" || fail "stale request: $(ls -A "$REQ") / $("$LAPS" -status)"
 "$LAPS" -expireIn 0 >/dev/null 2>&1; "$LAPS" >/dev/null 2>&1
-# The deadline file the menu bar agent reads: world-readable, gone after rotation.
+# The deadline file the menu bar agent reads: device mode only, world-readable, gone after rotation.
 DL="/Library/Application Support/macOSLAPS/deadline.plist"
+"$LAPS" -expireIn 2h >/dev/null 2>&1
+[ ! -e "$DL" ] && pass "escrow mode: -expireIn publishes no deadline.plist (no menu bar)" || fail "escrow mode published deadline.plist"
+"$LAPS" -expireIn 0 >/dev/null 2>&1; "$LAPS" >/dev/null 2>&1
+defaults write "$DOMAIN" RetrievalMode -string device
 "$LAPS" -expireIn 2h >/dev/null 2>&1
 [ "$(stat -f %Lp "$DL" 2>/dev/null)" = 644 ] && python3 -c 'import plistlib,sys; d=plistlib.load(open(sys.argv[1],"rb")); assert d["account"]==sys.argv[2] and d["rotatesAt"], d' "$DL" "$ACCT" \
     && pass "deadline.plist published (644, account, rotatesAt)" || fail "deadline.plist: $(ls -l "$DL" 2>&1)"
+# A mode change during a deadline: the next run removes or republishes the file.
+defaults write "$DOMAIN" RetrievalMode -string escrow; "$LAPS" >/dev/null 2>&1
+[ ! -e "$DL" ] && pass "switched to escrow: the next run removes deadline.plist" || fail "escrow mode kept a stale deadline.plist"
+defaults write "$DOMAIN" RetrievalMode -string device; "$LAPS" >/dev/null 2>&1
+[ -e "$DL" ] && pass "switched back to device: the next run republishes deadline.plist" || fail "device mode did not republish deadline.plist"
 "$LAPS" -expireIn 0 >/dev/null 2>&1; "$LAPS" >/dev/null 2>&1
 [ ! -e "$DL" ] && pass "deadline.plist removed after rotation" || fail "deadline.plist left after rotation"
+defaults write "$DOMAIN" RetrievalMode -string escrow
 STARTA=$(date +%s); sudo -u "$STD" "$LAPS" -agent >/dev/null 2>&1
 [ $(( $(date +%s) - STARTA )) -le 10 ] && pass "-agent exits when there is no deadline" || fail "-agent kept running with no deadline"
 # The check run waits for a deadline that comes before its next scheduled run.

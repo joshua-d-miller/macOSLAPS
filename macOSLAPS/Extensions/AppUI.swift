@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-11-12
- Updated:   2026-11-22
+ Updated:   2026-12-14
 
  Purpose:
      The macOSLAPS app: the window a technician uses to reveal the
@@ -30,6 +30,18 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-14   joshua    Escrow mode: a status window (protected /
+                        claude    needs IT), the -status -v checks under
+                                  Details, Export Report… saves -status.
+                                  The agent says "the password has changed"
+                                  only when it did, not after a switch to
+                                  escrow mode removes the deadline. A
+                                  successful refresh clears "did not
+                                  answer"; only the latest refresh counts.
+                                  Done says so when the change fails; an
+                                  unreadable deadline is retried; before
+                                  the service answers, the local
+                                  RetrievalMode picks the view.
  4.0.0     2026-11-22   joshua    Opening the app while the menu bar agent
                         claude    runs shows the window: the agent (same
                                   bundle) gets the reopen and starts a
@@ -46,6 +58,7 @@
 import AppKit
 import Combine
 import SwiftUI
+import UniformTypeIdentifiers
 import UserNotifications
 
 // ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: //
@@ -135,6 +148,8 @@ enum AppUI {
 // password beyond the window's life.                                        //
 final class AppModel: ObservableObject {
     @Published var status : [String: Any] = [:]
+    /// The same status, typed, for the escrow-mode summary and its checklist.
+    @Published var report : StatusReport?
     @Published var code = ""
     @Published var reason = ""
     @Published var password : String?
@@ -147,15 +162,29 @@ final class AppModel: ObservableObject {
     private var clearToken = 0
 
     var account : String { status["account"] as? String ?? Constants.local_admin }
-    var deviceMode : Bool { (status["retrievalMode"] as? String) == "device" }
+    // Before the service answers (or if it can't), the local setting decides, so a
+    // device-mode Mac keeps its reveal form.
+    var deviceMode : Bool { (status["retrievalMode"] as? String).map { $0 == "device" } ?? Reveal.deviceMode }
     var deadline : Date? { (status["rotatesAt"] as? String).flatMap(RunState.iso.date(from:)) ?? worksUntil }
 
+    private var refreshes = 0
+
+    /// Call on the main thread. Only the latest request's answer is shown.
     func refresh() {
+        refreshes += 1
+        let mine = refreshes
         DispatchQueue.global().async {
             let json : String? = Service.call(timeout: 30) { s, done in s.status { done($0) } }
             let parsed = json.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
+            let report = json.flatMap(StatusChecks.report(fromJSON:))
             DispatchQueue.main.async {
-                if let p = parsed { self.status = p } else { self.message = AppUI.t("The macOSLAPS service did not answer.") }
+                guard mine == self.refreshes else { return }
+                self.report = report
+                let noAnswer = AppUI.t("The macOSLAPS service did not answer.")
+                if let p = parsed {
+                    self.status = p
+                    if self.message == noAnswer { self.message = nil }   // an earlier failure, now stale
+                } else { self.message = noAnswer }
             }
         }
     }
@@ -195,6 +224,23 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Saves the -status report (no password in it) where the user picks, for the help desk.
+    func exportReport() {
+        guard !status.isEmpty,
+              let data = try? JSONSerialization.data(withJSONObject: status, options: [.prettyPrinted, .sortedKeys]) else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.json]
+        let day = ISO8601DateFormatter.string(from: Date(), timeZone: .current, formatOptions: .withFullDate)
+        panel.nameFieldStringValue = "macOSLAPS Status \(day).json"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try data.write(to: url, options: .atomic)
+            message = AppUI.t("Report saved.")
+        } catch {
+            message = AppUI.t("The report could not be saved: %@", error.localizedDescription)
+        }
+    }
+
     /// Copies the password and clears the clipboard after 60 seconds if it still holds it.
     /// This Mac only: never to Universal Clipboard (which would send it to the signed-in
     /// user's other devices), and marked concealed and transient so clipboard managers
@@ -221,27 +267,31 @@ final class AppModel: ObservableObject {
 // -------------- //
 // Device mode: enter the code (and why), then the password in large type    //
 // with a phonetic option, when it stops working, and Done. Escrow mode:     //
-// status only.                                                              //
+// StatusView, a summary with the -status -v checks under Details.           //
 struct MainView: View {
     @ObservedObject var model: AppModel
     let tick = Timer.publish(every: 15, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(AppUI.t("Local Admin Account: %@", model.account)).font(.headline)
-                .accessibilityAddTraits(.isHeader)
-            if model.deviceMode {
-                if let pw = model.password { revealed(pw) } else { entry }
-            }
-            statusLines
-            if let message = model.message {
-                Text(message).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
+        Group {
+            if model.deviceMode { device } else { StatusView(model: model) }
         }
         .padding(22)
         .frame(width: 460)
         .onAppear { model.refresh() }
         .onReceive(tick) { model.now = $0 }
+    }
+
+    var device: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(AppUI.t("Local Admin Account: %@", model.account)).font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            if let pw = model.password { revealed(pw) } else { entry }
+            statusLines
+            if let message = model.message {
+                Text(message).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 
     var entry: some View {
@@ -301,6 +351,106 @@ struct MainView: View {
     }
 }
 
+/// Escrow mode: one verdict for the user (protected, setting up, needs IT); Details
+/// lists the -status -v checks for IT (failures first, each with its fix) and Export Report… saves the -status JSON.
+struct StatusView: View {
+    @ObservedObject var model: AppModel
+    @State private var showDetails = false
+
+    var body: some View {
+        if let report = model.report {
+            summary(report)
+        } else if model.message != nil || !model.status.isEmpty {
+            // The service didn't answer, or answered with a status this app can't read.
+            VStack(spacing: 10) {
+                Text(model.message ?? AppUI.t("The status from the macOSLAPS service could not be read."))
+                    .foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+                Button(AppUI.t("Check Again")) { model.message = nil; model.refresh() }
+            }
+            .frame(maxWidth: .infinity)
+        } else {
+            ProgressView().frame(maxWidth: .infinity)
+        }
+    }
+
+    func summary(_ report: StatusReport) -> some View {
+        let checks = StatusChecks.checks(report).filter { $0.kind != .info }.sorted { rank($0.kind) < rank($1.kind) }
+        let verdict = StatusChecks.verdict(report, checks)
+        let needsIT = verdict == .needsIT
+        let next = (report.rotatesAt ?? report.expires).flatMap(RunState.iso.date(from:))
+        let protected = next.map { AppUI.t("The password for %@ changes automatically and is stored safely by IT. Next change: %@.",
+                                           report.account, DateFormatter.localizedString(from: $0, dateStyle: .medium, timeStyle: .none)) }
+            ?? AppUI.t("The password for %@ changes automatically and is stored safely by IT.", report.account)
+        return VStack(spacing: 10) {
+            Image(systemName: verdict == .protected ? "lock.shield.fill" : (needsIT ? "exclamationmark.triangle.fill" : "clock.fill"))
+                .font(.system(size: 48)).foregroundColor(verdict == .protected ? .green : (needsIT ? .orange : .secondary))
+                .accessibilityHidden(true)
+            Text(verdict == .protected ? AppUI.t("This Mac's admin password is protected")
+                 : (needsIT ? AppUI.t("Password rotation needs IT") : AppUI.t("Setting up password protection")))
+                .font(.title2.weight(.semibold)).multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            Text(verdict == .protected ? protected
+                 : (needsIT ? AppUI.t("Something is stopping the password for %@ from changing. Export the report and send it to your help desk.", report.account)
+                    : AppUI.t("macOSLAPS hasn't finished its first check on this Mac yet. This usually takes a few minutes after it is installed.")))
+                .font(.callout).foregroundColor(.secondary).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            Divider().padding(.top, 6)
+            DisclosureGroup(AppUI.t("Details"), isExpanded: $showDetails) { details(checks, report) }
+            if let message = model.message {
+                Text(message).font(.callout).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                if needsIT {
+                    Button(AppUI.t("Check Again")) { model.message = nil; model.refresh() }
+                    Spacer()
+                    Button(AppUI.t("Export Report…")) { model.exportReport() }.keyboardShortcut(.defaultAction)
+                } else {
+                    if verdict == .settingUp { Button(AppUI.t("Check Again")) { model.message = nil; model.refresh() } }
+                    if showDetails { Button(AppUI.t("Export Report…")) { model.exportReport() } }
+                    Spacer()
+                    Button(AppUI.t("OK")) { NSApp.keyWindow?.close() }.keyboardShortcut(.defaultAction)
+                }
+            }
+        }
+    }
+
+    func details(_ checks: [StatusChecks.Check], _ report: StatusReport) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(Array(checks.enumerated()), id: \.offset) { _, c in
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    mark(c.kind)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(c.text).fontWeight(c.kind == .pass ? .regular : .semibold)
+                        if c.kind == .fail, let fix = c.fix { Text(fix).foregroundColor(.secondary) }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Text(verbatim: "macOSLAPS \(report.version) · \(report.settingsDomain) (\(report.settingsSource))")
+                .foregroundColor(.secondary)
+        }
+        .font(.caption)
+        .padding(.top, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    func rank(_ k: StatusChecks.Check.Kind) -> Int {
+        switch k { case .fail: return 0; case .warn: return 1; case .unknown: return 2; case .pass: return 3; case .info: return 4 }
+    }
+
+    func mark(_ k: StatusChecks.Check.Kind) -> some View {
+        let (symbol, color, label) : (String, Color, String) = {
+            switch k {
+            case .fail: return ("xmark.circle.fill", .red, AppUI.t("Failed"))
+            case .warn: return ("exclamationmark.triangle.fill", .orange, AppUI.t("Warning"))
+            case .pass: return ("checkmark.circle.fill", .green, AppUI.t("Passed"))
+            case .unknown, .info: return ("questionmark.circle", .secondary, AppUI.t("Unknown"))
+            }
+        }()
+        return Image(systemName: symbol).foregroundColor(color).accessibilityLabel(label)
+    }
+}
+
 final class WindowDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var window : NSWindow?
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -356,6 +506,7 @@ final class AgentDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCe
     var warned = false
     var noticedReveal : Date?
     var requested = false
+    var doneChosen = false
     var last : Agent.Deadline?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -393,7 +544,13 @@ final class AgentDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCe
 
     func tick() {
         guard let d = Agent.read() else {
-            if let gone = last {
+            // There but unreadable (mid-write): try again next tick, don't treat it as gone.
+            if FileManager.default.fileExists(atPath: Reveal.deadlineFile) { return }
+            // Gone at (or near) its deadline, or after Done, in device mode: rotated. Gone
+            // after a switch to escrow mode (even after Done): the change may still wait.
+            // This process has run for hours: drop cached settings to see a mode switch.
+            [preferenceDomain, legacyPreferenceDomain].forEach { _ = CFPreferencesAppSynchronize($0 as CFString) }
+            if let gone = last, Reveal.deviceMode, doneChosen || gone.rotatesAt.timeIntervalSinceNow < 120 {
                 notify(AppUI.t("Local Admin Account: %@. The password has changed.", gone.account))
             }
             item.map { NSStatusBar.system.removeStatusItem($0) }
@@ -447,7 +604,12 @@ final class AgentDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCe
 
     @objc func rotateNow() {
         DispatchQueue.global().async {
-            _ = Service.call(timeout: 30) { (s: MacOSLAPSServiceProtocol, done: @escaping (Bool) -> Void) in s.rotateNow { done($0) } }
+            let ok : Bool? = Service.call(timeout: 30) { (s: MacOSLAPSServiceProtocol, done: @escaping (Bool) -> Void) in s.rotateNow { done($0) } }
+            DispatchQueue.main.async {
+                if ok == true { self.doneChosen = true }
+                // The reply can't say whether rotation already happened: re-read the deadline, claim nothing.
+                else { self.tick(); self.notify(AppUI.t("The password could not be changed from here. Open macOSLAPS to see when it changes.")) }
+            }
         }
     }
 
