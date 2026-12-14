@@ -423,8 +423,10 @@ WIN=$(window_of "$APP_PID" 0); [ -n "$WIN" ] && shot 11-window-escrow-details "$
 need 11-window-escrow-details
 # Export Report… saves the -status JSON where the user picks (Go to Folder in the panel).
 REPORT=/Users/Shared/laps-report.json; rm -f "$REPORT"
-# SwiftUI buttons carry no title: Export Report… is the first (OK is second).
-ax_find "$APP_PID" AXButton 1 press; sleep 2
+# SwiftUI buttons carry no title, so go by position: Export Report… is first
+# (then OK), or second after Check Again when the Mac needs IT.
+[ "$WANT" = "Password rotation needs IT" ] && EXPORT=2 || EXPORT=1
+ax_find "$APP_PID" AXButton "$EXPORT" press; sleep 2
 ui "tell application \"System Events\" to keystroke \"g\" using {command down, shift down}"; sleep 1
 keys "$REPORT"; sleep 0.5; key_code 36; sleep 1; key_code 36
 wait_for 10 test -e "$REPORT"
