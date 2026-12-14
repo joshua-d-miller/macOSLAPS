@@ -32,9 +32,10 @@
                                   "needs IT" after a failed one. A bad
                                   (or empty) exported report fails without
                                   printing it; the state backup goes in a
-                                  mktemp directory. window_text reads
-                                  headings too (SwiftUI titles), and
-                                  ax_find takes a name with spaces.
+                                  mktemp directory. Verdicts are told by
+                                  the line under the title (System Events
+                                  can't read a SwiftUI title); ax_find
+                                  takes a name with spaces.
  4.0.0     2026-11-22   joshua    Waits for each step instead of fixed
                         claude    sleeps: the app, its window, the reveal,
                                   the agent and its menu. Typed fields are
@@ -170,13 +171,6 @@ window_text() {
         repeat with e in (get entire contents of window 1)
             try
                 set out to out & (value of e as text) & linefeed
-            end try
-            -- A SwiftUI title (isHeader) has no value: its text is in AXTitle or AXDescription.
-            try
-                if role of e is \"AXHeading\" then set out to out & (value of attribute \"AXTitle\" of e as text) & linefeed
-            end try
-            try
-                if role of e is \"AXHeading\" then set out to out & (value of attribute \"AXDescription\" of e as text) & linefeed
             end try
         end repeat
         return out
@@ -411,7 +405,8 @@ need 10-window-escrow-mode
 # The verdict matches -status -v: needs IT when a check fails, else protected
 # (a run has finished by now, so never "setting up").
 TEXT=$(window_text "$APP_PID"); echo "$TEXT" | sed 's/^/  window: /'
-if "$LAPS" -status -v 2>/dev/null | grep -q '^❌'; then WANT="Password rotation needs IT"; else WANT="admin password is protected"; fi
+# System Events can't read the SwiftUI title, so each verdict is told by the line under it.
+if "$LAPS" -status -v 2>/dev/null | grep -q '^❌'; then WANT="Something is stopping the password"; else WANT="changes automatically and is stored safely by IT"; fi
 grep -q "$WANT" <<< "$TEXT" && pass "escrow mode: the window says \"$WANT\" like -status -v" || fail "escrow mode: expected \"$WANT\" in the window"
 ! grep -q "Enter the reveal code" <<< "$TEXT" && pass "escrow mode: no reveal code entry" || fail "escrow mode shows the reveal entry"
 # Details lists the -status -v checks.
@@ -425,7 +420,7 @@ need 11-window-escrow-details
 REPORT=/Users/Shared/laps-report.json; rm -f "$REPORT"
 # SwiftUI buttons carry no title, so go by position: Export Report… is first
 # (then OK), or second after Check Again when the Mac needs IT.
-[ "$WANT" = "Password rotation needs IT" ] && EXPORT=2 || EXPORT=1
+[ "$WANT" = "Something is stopping the password" ] && EXPORT=2 || EXPORT=1
 ax_find "$APP_PID" AXButton "$EXPORT" press; sleep 2
 ui "tell application \"System Events\" to keystroke \"g\" using {command down, shift down}"; sleep 1
 keys "$REPORT"; sleep 0.5; key_code 36; sleep 1; key_code 36
@@ -448,14 +443,14 @@ launchctl kickstart -k system/com.joshua-d-miller.macoslaps-service >/dev/null 2
 open_escrow_window
 [ -n "$WIN" ] && shot 12-window-escrow-setting-up "$WIN"
 TEXT=$(window_text "$APP_PID"); echo "$TEXT" | sed 's/^/  window: /'
-grep -q "Setting up password protection" <<< "$TEXT" && pass "before the first run: setting up, not needs IT" || fail "before the first run: no \"Setting up\" (status: $("$LAPS" -status 2>/dev/null))"
+grep -q "hasn't finished its first check" <<< "$TEXT" && pass "before the first run: setting up, not needs IT" || fail "before the first run: no \"Setting up\" (status: $("$LAPS" -status 2>/dev/null))"
 # After a failed run the same Mac needs IT.
 quit_app
 plutil -replace lastResult -string failed /var/db/macoslaps/state.plist
 plutil -replace lastRun -string "$(date -u +%Y-%m-%dT%H:%M:%SZ)" /var/db/macoslaps/state.plist
 open_escrow_window
 [ -n "$WIN" ] && shot 13-window-escrow-needs-it "$WIN"
-grep -q "Password rotation needs IT" <<< "$(window_text "$APP_PID")" && pass "after a failed run: needs IT" || fail "after a failed run: no \"needs IT\""
+grep -q "Something is stopping the password" <<< "$(window_text "$APP_PID")" && pass "after a failed run: needs IT" || fail "after a failed run: no \"needs IT\""
 quit_app
 defaults write "$DOM" LocalAdminAccount -string "$ACCT"
 cp -p "$STATEDIR/state.plist" /var/db/macoslaps/state.plist; rm -rf "$STATEDIR"
