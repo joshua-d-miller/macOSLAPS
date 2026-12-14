@@ -163,7 +163,7 @@ enum Service {
 
         func status(reply: @escaping (String) -> Void) {
             touch()
-            reply(Status.json(Status.collect()))
+            reply(StatusChecks.json(Status.collect()))
         }
 
         func reveal(code: String, reason: String, reply: @escaping (Bool, String, String, Bool) -> Void) {

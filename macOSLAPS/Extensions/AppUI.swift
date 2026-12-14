@@ -160,7 +160,7 @@ final class AppModel: ObservableObject {
         DispatchQueue.global().async {
             let json : String? = Service.call(timeout: 30) { s, done in s.status { done($0) } }
             let parsed = json.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
-            let report = json.flatMap(Status.report(fromJSON:))
+            let report = json.flatMap(StatusChecks.report(fromJSON:))
             DispatchQueue.main.async {
                 self.report = report
                 if let p = parsed { self.status = p } else { self.message = AppUI.t("The macOSLAPS service did not answer.") }
@@ -330,8 +330,8 @@ struct MainView: View {
     }
 }
 
-/// Escrow mode: one verdict for the user; Details lists the -status -v checks for IT
-/// (failures first, each with its fix) and Export Report… saves the -status JSON.
+/// Escrow mode: one verdict for the user (protected, setting up, needs IT); Details
+/// lists the -status -v checks for IT (failures first, each with its fix) and Export Report… saves the -status JSON.
 struct StatusView: View {
     @ObservedObject var model: AppModel
     @State private var showDetails = false
@@ -347,20 +347,24 @@ struct StatusView: View {
     }
 
     func summary(_ report: StatusReport) -> some View {
-        let checks = Status.checks(report).filter { $0.kind != .info }.sorted { rank($0.kind) < rank($1.kind) }
-        let needsIT = checks.contains { $0.kind == .fail }
+        let checks = StatusChecks.checks(report).filter { $0.kind != .info }.sorted { rank($0.kind) < rank($1.kind) }
+        let verdict = StatusChecks.verdict(report, checks)
+        let needsIT = verdict == .needsIT
         let next = (report.rotatesAt ?? report.expires).flatMap(RunState.iso.date(from:))
         let protected = next.map { AppUI.t("The password for %@ changes automatically and is stored safely by IT. Next change: %@.",
                                            report.account, DateFormatter.localizedString(from: $0, dateStyle: .medium, timeStyle: .none)) }
             ?? AppUI.t("The password for %@ changes automatically and is stored safely by IT.", report.account)
         return VStack(spacing: 10) {
-            Image(systemName: needsIT ? "exclamationmark.triangle.fill" : "lock.shield.fill")
-                .font(.system(size: 48)).foregroundColor(needsIT ? .orange : .green)
+            Image(systemName: verdict == .protected ? "lock.shield.fill" : (needsIT ? "exclamationmark.triangle.fill" : "clock.fill"))
+                .font(.system(size: 48)).foregroundColor(verdict == .protected ? .green : (needsIT ? .orange : .secondary))
                 .accessibilityHidden(true)
-            Text(needsIT ? AppUI.t("Password rotation needs IT") : AppUI.t("This Mac's admin password is protected"))
+            Text(verdict == .protected ? AppUI.t("This Mac's admin password is protected")
+                 : (needsIT ? AppUI.t("Password rotation needs IT") : AppUI.t("Setting up password protection")))
                 .font(.title2.weight(.semibold)).multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
-            Text(needsIT ? AppUI.t("Something is stopping the password for %@ from changing. Export the report and send it to your help desk.", report.account) : protected)
+            Text(verdict == .protected ? protected
+                 : (needsIT ? AppUI.t("Something is stopping the password for %@ from changing. Export the report and send it to your help desk.", report.account)
+                    : AppUI.t("macOSLAPS hasn't finished its first check on this Mac yet. This usually takes a few minutes after it is installed.")))
                 .font(.callout).foregroundColor(.secondary).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             Divider().padding(.top, 6)
@@ -374,6 +378,7 @@ struct StatusView: View {
                     Spacer()
                     Button(AppUI.t("Export Report…")) { model.exportReport() }.keyboardShortcut(.defaultAction)
                 } else {
+                    if verdict == .settingUp { Button(AppUI.t("Check Again")) { model.message = nil; model.refresh() } }
                     if showDetails { Button(AppUI.t("Export Report…")) { model.exportReport() } }
                     Spacer()
                     Button(AppUI.t("OK")) { NSApp.keyWindow?.close() }.keyboardShortcut(.defaultAction)
@@ -382,7 +387,7 @@ struct StatusView: View {
         }
     }
 
-    func details(_ checks: [Status.Check], _ report: StatusReport) -> some View {
+    func details(_ checks: [StatusChecks.Check], _ report: StatusReport) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach(Array(checks.enumerated()), id: \.offset) { _, c in
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -402,11 +407,11 @@ struct StatusView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    func rank(_ k: Status.Check.Kind) -> Int {
+    func rank(_ k: StatusChecks.Check.Kind) -> Int {
         switch k { case .fail: return 0; case .warn: return 1; case .unknown: return 2; case .pass: return 3; case .info: return 4 }
     }
 
-    func mark(_ k: Status.Check.Kind) -> some View {
+    func mark(_ k: StatusChecks.Check.Kind) -> some View {
         let (symbol, color, label) : (String, Color, String) = {
             switch k {
             case .fail: return ("xmark.circle.fill", .red, AppUI.t("Failed"))

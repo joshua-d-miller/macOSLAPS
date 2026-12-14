@@ -11,6 +11,7 @@
 		E5289A0825E404C6005DE9EC /* PasswordPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5289A0025E404C6005DE9EC /* PasswordPolicy.swift */; };
 		E5289A0925E404C6005DE9EC /* secureToken.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5289A0125E404C6005DE9EC /* secureToken.swift */; };
 		A1C0FFEE0000000000000001 /* Status.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000002 /* Status.swift */; };
+		A1C0FFEE0000000000000121 /* StatusChecks.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000122 /* StatusChecks.swift */; };
 		A1C0FFEE0000000000000117 /* RunState.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000118 /* RunState.swift */; };
 		A1C0FFEE0000000000000115 /* InventoryHook.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000116 /* InventoryHook.swift */; };
 		A1C0FFEE0000000000000003 /* Escrow.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE0000000000000004 /* Escrow.swift */; };
@@ -51,6 +52,7 @@
 		E5289A0025E404C6005DE9EC /* PasswordPolicy.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PasswordPolicy.swift; sourceTree = "<group>"; };
 		E5289A0125E404C6005DE9EC /* secureToken.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = secureToken.swift; sourceTree = "<group>"; };
 		A1C0FFEE0000000000000002 /* Status.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Status.swift; sourceTree = "<group>"; };
+		A1C0FFEE0000000000000122 /* StatusChecks.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = StatusChecks.swift; sourceTree = "<group>"; };
 		A1C0FFEE0000000000000118 /* RunState.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = RunState.swift; sourceTree = "<group>"; };
 		A1C0FFEE0000000000000116 /* InventoryHook.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = InventoryHook.swift; sourceTree = "<group>"; };
 		A1C0FFEE0000000000000004 /* Escrow.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Escrow.swift; sourceTree = "<group>"; };
@@ -104,6 +106,7 @@
 				A1C0FFEE0000000000000114 /* MDMAccountsParser.swift */,
 				A1C0FFEE0000000000000004 /* Escrow.swift */,
 				A1C0FFEE0000000000000002 /* Status.swift */,
+				A1C0FFEE0000000000000122 /* StatusChecks.swift */,
 				A1C0FFEE0000000000000118 /* RunState.swift */,
 				A1C0FFEE0000000000000116 /* InventoryHook.swift */,
 				E5289A0325E404C6005DE9EC /* TimeConversion.swift */,
@@ -237,6 +240,7 @@
 				A1C0FFEE0000000000000113 /* MDMAccountsParser.swift in Sources */,
 				A1C0FFEE0000000000000003 /* Escrow.swift in Sources */,
 				A1C0FFEE0000000000000001 /* Status.swift in Sources */,
+				A1C0FFEE0000000000000121 /* StatusChecks.swift in Sources */,
 				A1C0FFEE0000000000000117 /* RunState.swift in Sources */,
 				A1C0FFEE0000000000000115 /* InventoryHook.swift in Sources */,
 				E5289A0D25E404C6005DE9EC /* Shell.swift in Sources */,

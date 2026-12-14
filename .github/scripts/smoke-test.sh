@@ -6,7 +6,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-11-08
- Updated:   2026-12-01
+ Updated:   2026-12-14
 
  Purpose:
      macOSLAPS smoke test for GitHub-hosted macOS runners. Exercises the
@@ -24,6 +24,9 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-14   joshua    deadline.plist (the menu bar) only in
+                        claude    device mode; -status -v keeps its marks
+                                  now that the app shares its checks.
  4.0.0     2026-12-01   joshua    The reveal-backoff check times the wait
                         claude    from the wrong codes, not from -status
                                   (failed on a slow runner).
@@ -466,6 +469,8 @@ python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["accountExists"
   && pass "-status JSON reports a working stored password" || fail "-status JSON unexpected: $ST"
 "$LAPS" -status -v | tee /tmp/laps-status.txt
 grep -q "The stored password works" /tmp/laps-status.txt && pass "-status -v checklist" || fail "-status -v missing checks"
+grep -q "^✅ Local admin account" /tmp/laps-status.txt && grep -q "^ℹ️  Escrow: " /tmp/laps-status.txt \
+    && pass "-status -v marks (✅ checks, ℹ️ facts)" || fail "-status -v lost its marks"
 echo "::endgroup::"
 
 # ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
