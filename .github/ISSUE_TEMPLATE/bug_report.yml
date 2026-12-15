@@ -26,7 +26,7 @@ body:
     attributes:
       label: MDM / directory
       multiple: true
-      options: [Jamf Pro, Intune, Workspace ONE, Iru (Kandji), Mosyle, Addigy, Active Directory, Other, None]
+      options: [Jamf Pro, Intune, Workspace ONE, Iru (Kandji), Mosyle, Addigy, Active Directory, Other, No MDM or directory]
   - type: textarea
     id: what
     attributes:
