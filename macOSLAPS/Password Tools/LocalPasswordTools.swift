@@ -118,8 +118,11 @@ class LocalTools: NSObject {
     /// Whether Open Directory rejects `password` (true), accepts it (false), or gave no
     /// answer (nil): any other error, e.g. opendirectoryd still busy after a killed run.
     /// Only a rejection proves the password is wrong.
+    /// The error behind the last nil from `rejects`, for the log.
+    static var uncheckedError : Error?
     class func rejects(_ record: ODRecord, _ password: String) -> Bool? {
         do { try record.verifyPassword(password); return false } catch {
+            uncheckedError = error
             let e = error as NSError
             return e.domain == "com.apple.OpenDirectory" && e.code == 5000 ? true : nil   // kODErrorCredentialsInvalid
         }
@@ -155,7 +158,7 @@ class LocalTools: NSObject {
                     switch rejects(record, old) {
                     case true?: Ownership.stop(reason: "the stored password no longer works for \(Constants.local_admin) (\(describe(error)))")
                     case nil:
-                        laps_log.print("Open Directory could not check the password of \(Constants.local_admin) (\(describe(error))). Nothing was changed; the next run tries again.", .error)
+                        laps_log.print("Open Directory could not check the password of \(Constants.local_admin) (\(uncheckedError.map(describe) ?? "no error")) after the change failed (\(describe(error))). Nothing was changed; the next run tries again.", .error)
                         exit(1)
                     case false?: break
                     }

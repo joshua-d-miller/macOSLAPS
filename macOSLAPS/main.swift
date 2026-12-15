@@ -380,7 +380,7 @@ func rotateOrStage(due: Bool, finishInterrupted: (String) -> Void, apply: (Strin
         let rejected = LocalTools.rejects(record, pending.password)
         if rejected == nil {
             // No answer is not a no: keep the apply marked and try again next run.
-            laps_log.print("Open Directory could not check whether the interrupted rotation reached \(Constants.local_admin). The next run tries again.", .error)
+            laps_log.print("Open Directory could not check whether the interrupted rotation reached \(Constants.local_admin) (\(LocalTools.uncheckedError.map(describe) ?? "no error")). The next run tries again.", .error)
             exit(1)
         }
         if rejected == false {
