@@ -477,142 +477,100 @@ jobs:
         if: always()
         run: '[ -n "${KC:-}" ] && security delete-keychain "$KC" || true'
 
-  smoke-test:
+  # Every Mac test, one runner per macOS. Apple silicon runners are scarce and
+  # GitHub drops a job it can't place within about 20 minutes, so fewer, longer
+  # jobs. Each script starts from a clean machine (reset-mac.sh); securetoken
+  # turns FileVault on, so it goes last. A failed script doesn't stop the rest.
+  mac-tests:
     needs: build
     strategy:
       fail-fast: false
-      # One at a time per job: Apple silicon runners are scarce and GitHub drops a job
-      # it can't place within about 20 minutes, so the rest wait here instead.
-      max-parallel: 1
       matrix:
-        # macOS n-2 (27, 26, 15). Pull requests and pushes to main (already
-        # tested as a PR): the newest on Apple silicon and the newest on Intel;
-        # releases, manual runs and the weekly run: all.
+        # macOS n-2 (27, 26, 15) on Apple silicon and Intel (27 has no Intel
+        # image). Pull requests and pushes to main (already tested as a PR):
+        # the newest of each; releases, manual runs and the weekly run: all.
         os: ${{ fromJSON((github.event_name == 'pull_request' || github.event_name == 'push' && github.ref == 'refs/heads/main') && '["xcode-27", "macos-26-intel"]' || '["macos-15", "macos-15-intel", "macos-26", "macos-26-intel", "xcode-27"]') }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 60
+    env:
+      PKG: artifact/dist/${{ needs.build.outputs.pkg }}
+      SIGNED: ${{ needs.build.outputs.signed }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           name: macOSLAPS-${{ needs.build.outputs.version }}
           path: artifact
-      - name: Install pkg
-        run: sudo installer -pkg "artifact/dist/${{ needs.build.outputs.pkg }}" -target /
-      - name: Run smoke test
-        # The full 25-rotation stress loop on one runner; 8 elsewhere (the
-        # generator itself is unit-tested in generator-tests).
-        env:
-          ROUNDS: ${{ matrix.os == 'xcode-27' && 25 || 8 }}
-        run: sudo CMS_ARTIFACT_DIR="$RUNNER_TEMP/cms" ROUNDS="$ROUNDS" bash .github/scripts/smoke-test.sh
-      - uses: actions/upload-artifact@v7
-        if: matrix.os == 'macos-26-intel'   # in both matrices; windows-decrypt needs it
-        with:
-          name: cms-escrow-sample
-          path: ${{ runner.temp }}/cms
-          retention-days: 1
-
-  # Install the last published release, rotate with it, then install this build over it.
-  upgrade-test:
-    needs: build
-    strategy:
-      fail-fast: false
-      max-parallel: 1   # see smoke-test
-      matrix:
-        os: ${{ fromJSON((github.event_name == 'pull_request' || github.event_name == 'push' && github.ref == 'refs/heads/main') && '["xcode-27", "macos-26-intel"]' || '["macos-15", "macos-26", "macos-26-intel", "xcode-27"]') }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          name: macOSLAPS-${{ needs.build.outputs.version }}
-          path: artifact
-      - name: Download the previous release (4.0.0 Build 845)
+      - name: Download 3.0.4 (781) and 4.0.0 Build 845
         run: |
-          curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o "$RUNNER_TEMP/previous.pkg" \
-            "https://github.com/${GITHUB_REPOSITORY}/releases/download/4.0.0%28845%29/macOSLAPS-4.0.0.845.pkg"
-          pkgutil --check-signature "$RUNNER_TEMP/previous.pkg" | head -4
-      - name: Upgrade test
+          base="https://github.com/${GITHUB_REPOSITORY}/releases/download"
+          curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o "$RUNNER_TEMP/macOSLAPS-3.0.4.pkg" "$base/3.0.4%28781%29/macOSLAPS-3.0.4.781.pkg"
+          curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o "$RUNNER_TEMP/previous.pkg" "$base/4.0.0%28845%29/macOSLAPS-4.0.0.845.pkg"
+          for p in "$RUNNER_TEMP/macOSLAPS-3.0.4.pkg" "$RUNNER_TEMP/previous.pkg"; do pkgutil --check-signature "$p" | head -4; done
+
+      # Upgrade from the last 3.x release: migration from 3.x's keychain item.
+      - name: Upgrade test from 3.0.4
+        if: ${{ !cancelled() }}
+        run: sudo bash .github/scripts/upgrade-3x-test.sh "$RUNNER_TEMP/macOSLAPS-3.0.4.pkg" artifact/dist "$SIGNED"
+      - name: Reset
+        if: ${{ !cancelled() }}
+        run: sudo bash .github/scripts/reset-mac.sh
+
+      # Install Build 845, rotate with it, then install this build over it.
+      - name: Upgrade test from 845
+        if: ${{ !cancelled() }}
         # Pull request builds aren't notarized, so Gatekeeper is checked on
         # main and releases only.
         env:
           NOTARIZED: ${{ needs.build.outputs.signed == 'true' && github.event_name != 'pull_request' }}
-        run: sudo NOTARIZED="$NOTARIZED" bash .github/scripts/upgrade-test.sh "$RUNNER_TEMP/previous.pkg" artifact/dist "${{ needs.build.outputs.signed }}"
+        run: sudo NOTARIZED="$NOTARIZED" bash .github/scripts/upgrade-test.sh "$RUNNER_TEMP/previous.pkg" artifact/dist "$SIGNED"
+      - name: Reset
+        if: ${{ !cancelled() }}
+        run: sudo bash .github/scripts/reset-mac.sh
 
-  # Upgrade from the last 3.x release (3.0.4): migration from 3.x's keychain item.
-  upgrade-test-3x:
-    needs: build
-    strategy:
-      fail-fast: false
-      max-parallel: 1   # see smoke-test
-      matrix:
-        os: ${{ fromJSON((github.event_name == 'pull_request' || github.event_name == 'push' && github.ref == 'refs/heads/main') && '["xcode-27", "macos-26-intel"]' || '["macos-15", "macos-26", "macos-26-intel", "xcode-27"]') }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          name: macOSLAPS-${{ needs.build.outputs.version }}
-          path: artifact
-      - name: Download macOSLAPS 3.0.4 (781)
+      - name: Smoke test
+        if: ${{ !cancelled() }}
+        # The full 25-rotation stress loop on one runner; 8 elsewhere (the
+        # generator itself is unit-tested in generator-tests).
+        env:
+          ROUNDS: ${{ matrix.os == 'xcode-27' && 25 || 8 }}
         run: |
-          curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o "$RUNNER_TEMP/macOSLAPS-3.0.4.pkg" \
-            "https://github.com/${GITHUB_REPOSITORY}/releases/download/3.0.4%28781%29/macOSLAPS-3.0.4.781.pkg"
-          pkgutil --check-signature "$RUNNER_TEMP/macOSLAPS-3.0.4.pkg" | head -4
-      - name: Upgrade test from 3.0.4
-        run: sudo bash .github/scripts/upgrade-3x-test.sh "$RUNNER_TEMP/macOSLAPS-3.0.4.pkg" artifact/dist "${{ needs.build.outputs.signed }}"
-
-  # Device mode the way a technician uses it, on runners with a signed-in screen:
-  # the app opened, the code typed, the password revealed, the menu bar countdown.
-  # Also a UI test: it fails unless the reveal through the window was recorded.
-  screenshots:
-    needs: build
-    strategy:
-      fail-fast: false
-      max-parallel: 1   # see smoke-test
-      matrix:
-        os: ${{ fromJSON((github.event_name == 'pull_request' || github.event_name == 'push' && github.ref == 'refs/heads/main') && '["xcode-27"]' || '["macos-26", "xcode-27"]') }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+          sudo installer -pkg "$PKG" -target /
+          sudo CMS_ARTIFACT_DIR="$RUNNER_TEMP/cms" ROUNDS="$ROUNDS" bash .github/scripts/smoke-test.sh
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && matrix.os == 'macos-26-intel' }}   # in both matrices; windows-decrypt needs it
         with:
-          name: macOSLAPS-${{ needs.build.outputs.version }}
-          path: artifact
+          name: cms-escrow-sample
+          path: ${{ runner.temp }}/cms
+          retention-days: 1
+      - name: Reset
+        if: ${{ !cancelled() }}
+        run: sudo bash .github/scripts/reset-mac.sh
+
+      # Device mode the way a technician uses it, on a signed-in screen: the
+      # app opened, the code typed, the password revealed, the menu bar
+      # countdown. Fails unless the reveal through the window was recorded.
       - name: Drive the app and capture it
-        run: sudo bash .github/scripts/screenshots.sh "artifact/dist/${{ needs.build.outputs.pkg }}" "$RUNNER_TEMP/screenshots"
+        if: ${{ !cancelled() }}
+        run: sudo bash .github/scripts/screenshots.sh "$PKG" "$RUNNER_TEMP/screenshots"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: screenshots-${{ matrix.os }}
           path: ${{ runner.temp }}/screenshots
           retention-days: 14
+      - name: Reset
+        if: ${{ !cancelled() }}
+        run: sudo bash .github/scripts/reset-mac.sh
 
-  # A real secureToken and FileVault (issues #96, #120): the runner account holds
-  # a token and its auto-login password is known, so the managed admin gets a
-  # real token and FileVault is turned on; macOSLAPS must keep both working
-  # through every rotation, fail closed on a wrong FirstPass and stop on an
-  # outside change. Skips with a notice if the runner image stops allowing it.
-  securetoken:
-    needs: build
-    strategy:
-      fail-fast: false
-      max-parallel: 1   # see smoke-test
-      matrix:
-        os: ${{ fromJSON((github.event_name == 'pull_request' || github.event_name == 'push' && github.ref == 'refs/heads/main') && '["xcode-27"]' || '["macos-15", "macos-26", "xcode-27"]') }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          name: macOSLAPS-${{ needs.build.outputs.version }}
-          path: artifact
+      # A real secureToken and FileVault (issues #96, #120): macOSLAPS must keep
+      # both working through every rotation, fail closed on a wrong FirstPass
+      # and stop on an outside change. Skips with a notice if the runner image
+      # stops allowing it. Last: FileVault stays on.
       - name: Real secureToken and FileVault
-        run: sudo bash .github/scripts/securetoken-test.sh "artifact/dist/${{ needs.build.outputs.pkg }}"
+        if: ${{ !cancelled() }}
+        run: sudo bash .github/scripts/securetoken-test.sh "$PKG"
+
   # AD stage 2: a Samba domain controller (Linux) and a Mac join an isolated
   # Tailscale network for this run only (ephemeral devices tagged tag:ci, which
   # may reach only each other), the Mac binds to the domain and macOSLAPS runs
@@ -838,7 +796,7 @@ jobs:
 
   # The CMS escrow must open with the tool Windows admins already have.
   windows-decrypt:
-    needs: smoke-test
+    needs: mac-tests
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -856,8 +814,7 @@ jobs:
 
   release:
     # Every test job: a release is published only when all of them passed.
-    needs: [generator-tests, build, smoke-test, upgrade-test, upgrade-test-3x, windows-decrypt,
-            securetoken, screenshots, ad-dc, ad-rodc, ad-mac]
+    needs: [generator-tests, build, mac-tests, windows-decrypt, ad-dc, ad-rodc, ad-mac]
     permissions:
       contents: write
     # A published release, a tag, or a manual run on main with "release" ticked.
