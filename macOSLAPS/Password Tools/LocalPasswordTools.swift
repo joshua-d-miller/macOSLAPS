@@ -19,6 +19,9 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-15   joshua    Only a rejected password (kODErrorCredentials-
+                        claude    Invalid) counts as an outside change; any
+                                  other Open Directory error retries next run.
  4.0.0     2026-11-30   joshua    KeychainService.save logs the keychain error.
                         claude
  4.0.0     2026-11-28   joshua    The InventoryHook runs once when it just
@@ -112,6 +115,16 @@ class LocalTools: NSObject {
         return Calendar.current.date(byAdding: .day, value: Constants.days_till_expiration, to: date) ?? expired
     }
 
+    /// Whether Open Directory rejects `password` (true), accepts it (false), or gave no
+    /// answer (nil): any other error, e.g. opendirectoryd still busy after a killed run.
+    /// Only a rejection proves the password is wrong.
+    class func rejects(_ record: ODRecord, _ password: String) -> Bool? {
+        do { try record.verifyPassword(password); return false } catch {
+            let e = error as NSError
+            return e.domain == "com.apple.OpenDirectory" && e.code == 5000 ? true : nil   // kODErrorCredentialsInvalid
+        }
+    }
+
     /// Changes the local admin's password to `newPassword` and verifies it.
     /// Returns the previous password when known (used to revert). Exits on failure.
     class func changeAndVerify(record: ODRecord, to newPassword: String) -> String? {
@@ -138,9 +151,14 @@ class LocalTools: NSObject {
                 // The stored password no longer works: something else changed the account.
                 // Never fight it (another tool or the MDM may own the account now): stop
                 // rotating until IT runs -firstPass <current password> or -initialize.
-                if source == "the password stored in the keychain",
-                   (try? record.verifyPassword(old)) == nil {
-                    Ownership.stop(reason: "the stored password no longer works for \(Constants.local_admin) (\(describe(error)))")
+                if source == "the password stored in the keychain" {
+                    switch rejects(record, old) {
+                    case true?: Ownership.stop(reason: "the stored password no longer works for \(Constants.local_admin) (\(describe(error)))")
+                    case nil:
+                        laps_log.print("Open Directory could not check the password of \(Constants.local_admin) (\(describe(error))). Nothing was changed; the next run tries again.", .error)
+                        exit(1)
+                    case false?: break
+                    }
                 }
                 guard !needs_old_password else {
                     laps_log.print("Unable to change the password for \(Constants.local_admin) using \(source) (\(describe(error))). Make sure \(source) is the account's current password.", .error)

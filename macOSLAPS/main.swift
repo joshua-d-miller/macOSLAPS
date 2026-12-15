@@ -21,6 +21,9 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-15   joshua    Finishing an interrupted rotation waits for
+                        claude    a clear answer from Open Directory before
+                                  treating the account as unchanged.
  4.0.0     2026-12-14   joshua    Each run removes or republishes the menu
                         claude    bar's deadline.plist for RetrievalMode
                                   (an upgrade or a mode change).
@@ -374,7 +377,13 @@ func chosenPassword() -> String {
 func rotateOrStage(due: Bool, finishInterrupted: (String) -> Void, apply: (String?) -> Void) {
     if Staging.interruptedApply, let pending = Staging.pending() {
         let record = LocalTools.connect()
-        if (try? record.verifyPassword(pending.password)) != nil {
+        let rejected = LocalTools.rejects(record, pending.password)
+        if rejected == nil {
+            // No answer is not a no: keep the apply marked and try again next run.
+            laps_log.print("Open Directory could not check whether the interrupted rotation reached \(Constants.local_admin). The next run tries again.", .error)
+            exit(1)
+        }
+        if rejected == false {
             laps_log.print("Finishing a rotation that was interrupted after the account was changed.", .warn)
             guard KeychainService.save(service: KeychainNames.current, account: Constants.local_admin, value: pending.password) else {
                 laps_log.print("Unable to store the password while finishing the interrupted rotation.", .error)
