@@ -23,7 +23,7 @@
                         claude    Invalid) counts as an outside change; any
                                   other Open Directory error retries next run;
                                   a failed change with a working stored
-                                  password exits instead of resetting.
+                                  password says so (and keeps it for revert).
  4.0.0     2026-11-30   joshua    KeychainService.save logs the keychain error.
                         claude
  4.0.0     2026-11-28   joshua    The InventoryHook runs once when it just
@@ -156,26 +156,29 @@ class LocalTools: NSObject {
                 // The stored password no longer works: something else changed the account.
                 // Never fight it (another tool or the MDM may own the account now): stop
                 // rotating until IT runs -firstPass <current password> or -initialize.
+                var stillWorks = false
                 if source == "the password stored in the keychain" {
                     switch rejects(record, old) {
                     case true?: Ownership.stop(reason: "the stored password no longer works for \(Constants.local_admin) (\(describe(error)))")
                     case nil:
                         laps_log.print("Open Directory could not check the password of \(Constants.local_admin) (\(uncheckedError.map(describe) ?? "no error")) after the change failed (\(describe(error))). Nothing was changed; the next run tries again.", .error)
                         exit(1)
-                    case false?:
-                        // The stored password is right, so the change failed for another reason
-                        // (e.g. password policy): a reset would not help.
-                        laps_log.print("Unable to change the password for \(Constants.local_admin) (\(describe(error))). The stored password still works, so nothing was changed.", .error)
-                        exit(1)
+                    case false?: stillWorks = true   // the change failed for another reason
                     }
                 }
                 guard !needs_old_password else {
-                    laps_log.print("Unable to change the password for \(Constants.local_admin) using \(source) (\(describe(error))). Make sure \(source) is the account's current password.", .error)
+                    laps_log.print(stillWorks
+                        ? "Unable to change the password for \(Constants.local_admin) (\(describe(error))). The stored password still works, so nothing was changed."
+                        : "Unable to change the password for \(Constants.local_admin) using \(source) (\(describe(error))). Make sure \(source) is the account's current password.", .error)
                     exit(1)
                 }
-                // Confirmed no secureToken: the known password is out of date, so a plain reset is safe.
-                laps_log.print("\(source.prefix(1).uppercased() + source.dropFirst()) no longer works for \(Constants.local_admin) (\(describe(error))). The account has no secureToken, so resetting it instead.", .warn)
-                previous_password = nil
+                // Confirmed no secureToken, so a plain reset is safe.
+                if stillWorks {
+                    laps_log.print("Unable to change the password for \(Constants.local_admin) (\(describe(error))) although the stored password still works. The account has no secureToken, so resetting it instead.", .warn)
+                } else {
+                    laps_log.print("\(source.prefix(1).uppercased() + source.dropFirst()) no longer works for \(Constants.local_admin) (\(describe(error))). The account has no secureToken, so resetting it instead.", .warn)
+                    previous_password = nil
+                }
                 do {
                     try record.changePassword(nil, toPassword: newPassword)
                 } catch {
