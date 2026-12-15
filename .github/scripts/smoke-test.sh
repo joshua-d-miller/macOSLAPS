@@ -668,8 +668,18 @@ KPID=$!
 sleep 4
 kill -9 "$KPID" 2>/dev/null; wait "$KPID" 2>/dev/null
 dscl . -authonly "$ACCT" "$P2" >/dev/null 2>&1 && [ "$(get_pw)" != "$P2" ] && pass "simulated crash: account changed, keychain not yet updated" || echo "::notice::crash simulation timing missed the window"
-"$LAPS" >/dev/null 2>&1
-[ "$(get_pw)" = "$P2" ] && dscl . -authonly "$ACCT" "$P2" >/dev/null 2>&1 && pass "next run finished the interrupted rotation" || fail "interrupted rotation not recovered"
+# A kill inside the change can leave opendirectoryd briefly unable to answer: that run
+# exits and the next one retries (as the LaunchDaemon would), never an outside change.
+for try in 1 2 3; do
+    "$LAPS" >/dev/null 2>&1 && break
+    [ "$try" = 3 ] || sleep 10
+done
+if [ "$(get_pw)" = "$P2" ] && dscl . -authonly "$ACCT" "$P2" >/dev/null 2>&1; then
+    pass "next run finished the interrupted rotation"
+else
+    fail "interrupted rotation not recovered"
+    tail -n 15 "/Library/Application Support/macOSLAPS/Logs/macOSLAPS.log"
+fi
 "$LAPS" -status | python3 -c 'import json,sys; d=json.load(sys.stdin); assert not d["pending"] and d["passwordVerifies"], d' && pass "clean state after recovery" || fail "state after recovery"
 
 # auto mode: active only when -escrow has run recently.
