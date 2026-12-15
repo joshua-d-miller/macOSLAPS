@@ -21,7 +21,9 @@
  -------   ----------   -------   --------------------------------------------
  4.0.0     2026-12-15   joshua    Only a rejected password (kODErrorCredentials-
                         claude    Invalid) counts as an outside change; any
-                                  other Open Directory error retries next run.
+                                  other Open Directory error retries next run;
+                                  a failed change with a working stored
+                                  password exits instead of resetting.
  4.0.0     2026-11-30   joshua    KeychainService.save logs the keychain error.
                         claude
  4.0.0     2026-11-28   joshua    The InventoryHook runs once when it just
@@ -160,7 +162,11 @@ class LocalTools: NSObject {
                     case nil:
                         laps_log.print("Open Directory could not check the password of \(Constants.local_admin) (\(uncheckedError.map(describe) ?? "no error")) after the change failed (\(describe(error))). Nothing was changed; the next run tries again.", .error)
                         exit(1)
-                    case false?: break
+                    case false?:
+                        // The stored password is right, so the change failed for another reason
+                        // (e.g. password policy): a reset would not help.
+                        laps_log.print("Unable to change the password for \(Constants.local_admin) (\(describe(error))). The stored password still works, so nothing was changed.", .error)
+                        exit(1)
                     }
                 }
                 guard !needs_old_password else {

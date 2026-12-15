@@ -670,9 +670,9 @@ kill -9 "$KPID" 2>/dev/null; wait "$KPID" 2>/dev/null
 dscl . -authonly "$ACCT" "$P2" >/dev/null 2>&1 && [ "$(get_pw)" != "$P2" ] && pass "simulated crash: account changed, keychain not yet updated" || echo "::notice::crash simulation timing missed the window"
 # A kill inside the change can leave opendirectoryd briefly unable to answer: that run
 # exits and the next one retries (as the LaunchDaemon would), never an outside change.
-for _ in 1 2 3; do
+for try in 1 2 3; do
     "$LAPS" >/dev/null 2>&1 && break
-    sleep 10
+    [ "$try" = 3 ] || sleep 10
 done
 if [ "$(get_pw)" = "$P2" ] && dscl . -authonly "$ACCT" "$P2" >/dev/null 2>&1; then
     pass "next run finished the interrupted rotation"
