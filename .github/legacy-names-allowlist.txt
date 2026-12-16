@@ -4,6 +4,7 @@
 .github/release-notes/4.0.0.md                      # explains the identifier move
 .github/scripts/gen-settings-doc.py                # says the legacy domain still works
 .github/scripts/smoke-test.sh                       # tests the legacy preference domain
+.github/scripts/reset-mac.sh                        # removes the legacy preference domain the tests set
 .github/scripts/upgrade-3x-test.sh                  # upgrade from 3.0.4
 .github/scripts/upgrade-test.sh                     # upgrade from 845
 .github/workflows/build.yml                         # signs the migration helper; copyright credit
