@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<!-- Throwaway mockup of the macOSLAPS profile builder. Not the real page. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>macOSLAPS profile builder (mockup)</title>
+<style>
+  :root { --bg:#f7f7f5; --surface:#fff; --surface2:#eef0f2; --text:#1b1f24; --muted:#545c66;
+          --border:#d5dae0; --accent:#0a58b8; --accent-hover:#073f86; --radius:10px;
+          font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#14171b; --surface:#1c2026; --surface2:#262b33; --text:#e8eaed; --muted:#a5adb8;
+            --border:#3a414b; --accent:#7ab4ff; --accent-hover:#a6ccff; }
+  }
+  body { background:var(--bg); color:var(--text); margin:0; line-height:1.5; }
+  main { max-width:760px; margin:0 auto; padding:32px 20px 64px; }
+  h1 { font-size:1.6rem; margin:0 0 4px; }
+  h2 { font-size:1.15rem; margin:32px 0 12px; }
+  p.lead, .hint { color:var(--muted); }
+  .hint { font-size:.875rem; margin:4px 0 0; }
+  fieldset { border:1px solid var(--border); border-radius:var(--radius); background:var(--surface);
+             padding:16px 20px; margin:0 0 16px; }
+  legend { font-weight:600; padding:0 6px; }
+  label.choice { display:flex; gap:10px; align-items:flex-start; padding:6px 0; cursor:pointer; }
+  label.choice span small { display:block; color:var(--muted); }
+  input, select, textarea { font:inherit; color:var(--text); background:var(--surface);
+          border:1px solid var(--border); border-radius:6px; padding:6px 8px; }
+  textarea { width:100%; box-sizing:border-box; min-height:5em; font-family:ui-monospace, Menlo, monospace; font-size:.8rem; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .setting { display:grid; grid-template-columns:1fr auto; gap:4px 12px; padding:12px 0;
+             border-top:1px solid var(--border); }
+  .setting:first-of-type { border-top:0; }
+  .setting .name { font-weight:600; }
+  .setting code { color:var(--muted); font-size:.8rem; font-weight:400; margin-left:6px; }
+  .setting .control { grid-column:1 / -1; }
+  .setting .desc { grid-column:1 / -1; color:var(--muted); font-size:.85rem; }
+  .from { font-size:.75rem; background:var(--surface2); border-radius:999px; padding:1px 8px; margin-left:6px; font-weight:400; }
+  button { font:inherit; border-radius:6px; cursor:pointer; }
+  button.remove { background:none; border:1px solid var(--border); color:var(--muted); padding:2px 10px; height:fit-content; }
+  button.primary { background:var(--accent); color:#fff; border:0; padding:10px 18px; font-weight:600; }
+  @media (prefers-color-scheme: dark) { button.primary { color:#0b1220; } }
+  button.primary:hover { background:var(--accent-hover); }
+  .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+  .warn { border-left:4px solid #b25e00; background:var(--surface2); padding:8px 12px; border-radius:6px; font-size:.9rem; }
+  ul.scripts { margin:0; padding-left:20px; }
+  .req { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; }
+  .req label { font-size:.85rem; }
+  .req input { width:100%; box-sizing:border-box; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Build your macOSLAPS profile</h1>
+  <p class="lead">Answer four questions for a working setup, then add or remove settings. Everything happens in your browser: nothing you type is sent anywhere.</p>
+
+  <h2>1. The basics</h2>
+  <fieldset id="q-mdm"><legend>Which MDM do you use?</legend></fieldset>
+  <fieldset id="q-mode"><legend>How should IT get the password?</legend></fieldset>
+  <fieldset id="q-extra"><legend>Details</legend>
+    <label for="q-account">Local admin account (short name)</label><br>
+    <input id="q-account" value="admin" autocomplete="off">
+    <p class="hint">The account macOSLAPS manages. It must already exist on the Mac.</p>
+    <div id="q-certs-wrap" hidden>
+      <label for="q-certs">Escrow certificates (PEM, one or more)</label>
+      <textarea id="q-certs" placeholder="-----BEGIN CERTIFICATE-----&#10;...&#10;-----END CERTIFICATE-----"></textarea>
+      <p class="hint">Public certificates only. The matching private keys stay with your admins, who use them to decrypt the password.</p>
+    </div>
+  </fieldset>
+
+  <h2>2. Settings in your profile</h2>
+  <fieldset><legend>Included settings</legend>
+    <div id="settings"></div>
+    <div class="row" style="margin-top:12px">
+      <label for="add">Add a setting</label>
+      <select id="add"></select>
+    </div>
+    <p class="hint">Settings you leave out use their built-in defaults. <code>FirstPass</code> isn't offered here: give the first password with <code>printf '%s\n' "$pw" | macOSLAPS -firstPass - -rotate</code> instead, so it never sits in a profile.</p>
+  </fieldset>
+
+  <h2>3. Download</h2>
+  <fieldset><legend>Your profile</legend>
+    <div class="row">
+      <button class="primary" id="dl-mobileconfig">Download .mobileconfig</button>
+      <button class="primary" id="dl-jamf">Download Jamf Pro JSON</button>
+    </div>
+    <p class="hint"><strong>.mobileconfig</strong>: upload to any MDM as a custom configuration profile. <strong>Jamf Pro JSON</strong>: in Application &amp; Custom Settings, choose External Applications, add the domain <code>com.joshua-d-miller.macoslaps</code>, choose Custom Schema and paste this. The form opens with your choices filled in.</p>
+  </fieldset>
+  <fieldset><legend>Also upload these scripts</legend>
+    <ul class="scripts" id="scripts"></ul>
+  </fieldset>
+</main>
+
+<script>
+const MANIFEST = {"title": "macOSLAPS (com.joshua-d-miller.macoslaps)", "description": "macOSLAPS 4.x settings. Upload as a Jamf Pro Application & Custom Settings schema for the preference domain com.joshua-d-miller.macoslaps. Unset keys use the built-in defaults.", "properties": {"LocalAdminAccount": {"title": "Local admin account", "description": "Short name of the local admin account macOSLAPS manages.", "property_order": 5, "type": "string", "default": "admin"}, "Method": {"title": "Method", "description": "auto (default): AD when the Mac is bound to Active Directory, otherwise Local. Local stores the password in the System keychain for your MDM to collect with -escrow. AD writes it to the computer object in Active Directory.", "property_order": 10, "type": "string", "default": "auto", "enum": ["auto", "Local", "AD"]}, "DaysTillExpiration": {"title": "Days until expiration", "description": "Days between rotations.", "property_order": 15, "type": "integer", "default": 60, "minimum": 1}, "FirstPass": {"title": "First password", "description": "The account's current password, used once for the first rotation (needed for an account with a secureToken). Never printed by -showConfig.", "property_order": 20, "type": "string", "options": {"inputAttributes": {"type": "password"}}}, "ADSchema": {"title": "Active Directory schema", "description": "legacy: ms-Mcs-AdmPwd. windowsLAPS: msLAPS-Password (ADUC LAPS tab, Get-LapsADPassword). both: write both. windowsLAPS and both are experimental.", "property_order": 25, "type": "string", "default": "legacy", "enum": ["legacy", "windowsLAPS", "both"]}, "PreferredDC": {"title": "Preferred domain controller", "description": "Method AD: the domain controller (full DNS name) macOSLAPS writes to, over LDAP as the computer account. Use it when the DC the Mac is bound to may be read-only. Empty: the bound DC, or a writable one found in DNS when the bound DC is read-only or Open Directory can't reach AD.", "property_order": 30, "type": "string", "default": ""}, "PasswordStyle": {"title": "Password style", "description": "random, or readable (letters and digits without look-alikes, grouped by 4, for reading over the phone). passphrase falls back to readable for now.", "property_order": 35, "type": "string", "default": "random", "enum": ["random", "readable", "passphrase"]}, "PasswordLength": {"title": "Password length", "description": "Generated characters. Separators are extra.", "property_order": 40, "type": "integer", "default": 12, "minimum": 1}, "PasswordGrouping": {"title": "Group size", "description": "Insert a separator every N characters (0: none).", "property_order": 45, "type": "integer", "default": 0, "minimum": 0}, "PasswordSeparator": {"title": "Group separator", "description": "Character between groups.", "property_order": 50, "type": "string", "default": "-"}, "RemovePassChars": {"title": "Characters to exclude", "description": "Characters never used in a password.", "property_order": 55, "type": "string", "default": "'"}, "ExclusionSets": {"title": "Excluded character sets", "description": "Whole sets never used in a password.", "property_order": 60, "type": "array", "items": {"type": "string", "enum": ["symbols", "letters", "numbers"]}, "default": []}, "PasswordRequirements": {"title": "Minimum characters of each kind", "description": "Every password has at least this many of each kind.", "property_order": 65, "type": "object", "default": {"Lowercase": 0, "Uppercase": 0, "Number": 0, "Symbol": 0}, "properties": {"Lowercase": {"type": "integer", "title": "Lowercase", "minimum": 0, "default": 0}, "Uppercase": {"type": "integer", "title": "Uppercase", "minimum": 0, "default": 0}, "Number": {"type": "integer", "title": "Number", "minimum": 0, "default": 0}, "Symbol": {"type": "integer", "title": "Symbol", "minimum": 0, "default": 0}}}, "RemoveKeychain": {"title": "Remove the admin's login keychain", "description": "Delete the admin's login keychain after a rotation, since it would still use the old password.", "property_order": 70, "type": "boolean", "default": true}, "EscrowCertificates": {"title": "Escrow certificates", "description": "RSA certificates (PEM text or base64 DER, one per item). -escrow encrypts its output to them with CMS (AES-256). If set but none is usable, -escrow prints no password.", "property_order": 75, "type": "array", "items": {"type": "string"}, "default": []}, "StagedRotation": {"title": "Staged rotation", "description": "auto: stage the next password when -escrow ran on this Mac in the last 14 days. on: always. off: rotate immediately.", "property_order": 80, "type": "string", "default": "auto", "enum": ["auto", "on", "off"]}, "EscrowConfirmations": {"title": "Exports before a staged password is used", "description": "-escrow exports needed before a staged password is applied.", "property_order": 85, "type": "integer", "default": 2, "minimum": 1}, "InventoryHook": {"title": "Inventory hook", "description": "jamf runs jamf recon after a rotation; custom runs InventoryHookCommand.", "property_order": 90, "type": "string", "default": "", "enum": ["", "jamf", "custom"]}, "InventoryHookCommand": {"title": "Custom inventory command", "description": "The program and its arguments, one per item.", "property_order": 95, "type": "array", "items": {"type": "string"}, "default": []}, "InventoryHookConfirms": {"title": "Custom hook confirms collection", "description": "True if the custom command collects inventory, so it confirms a staged password.", "property_order": 100, "type": "boolean", "default": false}, "ApprovedAdmins": {"title": "Approved admins", "description": "Accounts allowed to stay in the admin group besides the managed admin and root: short names, or group:<name> for a group's members.", "property_order": 105, "type": "array", "items": {"type": "string"}, "default": []}, "AdminGroupPolicy": {"title": "Admin group policy", "description": "auto: remove unapproved admins unless an elevation tool is installed (then report only). report: only list them. enforce: remove them even with an elevation tool.", "property_order": 110, "type": "string", "default": "auto", "enum": ["auto", "report", "enforce"]}, "RetrievalMode": {"title": "Retrieval mode", "description": "escrow: the MDM collects the password (-escrow). device: the MDM collects a reveal code and the password is revealed on the Mac.", "property_order": 115, "type": "string", "default": "escrow", "enum": ["escrow", "device"]}, "RevealGracePeriod": {"title": "Grace period after a reveal (hours)", "description": "Device mode: hours the revealed password keeps working before it rotates (0: no rotation after a reveal).", "property_order": 120, "type": "integer", "default": 4, "minimum": 0, "maximum": 24}, "RevealAction": {"title": "At the end of the grace period", "description": "rotateAndLogout logs the admin out first if it has a session; rotate only rotates.", "property_order": 125, "type": "string", "default": "rotateAndLogout", "enum": ["rotateAndLogout", "rotate"]}, "ADRevealCode": {"title": "Write the reveal code to AD", "description": "Device mode with Method AD: store the reveal code in Active Directory instead of the password.", "property_order": 130, "type": "boolean", "default": false}, "AllowMDMManagedAccount": {"title": "Allow an MDM-created admin", "description": "If LocalAdminAccount was created by your MDM during Automated Device Enrollment (PreStage admin, Intune ADE admin, Auto Admin), true manages it with a warning (the MDM can change its password too); false refuses.", "property_order": 135, "type": "boolean", "default": true}, "AllowRead": {"title": "Allow -read (3.x-style plaintext)", "description": "Plaintext escrow only. Allows the 3.x-style ways of reading the password on this Mac: -read prints only the current password, for scripts (XCreds, a macOS installer), and the deprecated -getPassword copies it to a keychain item. Setting it acknowledges that root on the Mac can then read the password in plaintext. The MDM's -escrow JSON (current and staged password) doesn't need it. Ignored with EscrowCertificates or RetrievalMode device, where the password is never handed out in plaintext. Honored only from a configuration profile: a value in /Library/Preferences is ignored.", "property_order": 140, "type": "boolean", "default": false}, "AllowNewPassword": {"title": "Allow -newPassword (a chosen password)", "description": "Plaintext escrow only. Allows macOSLAPS -newPassword with -rotate, which sets a password a person chose (from a prompt or stdin) instead of a generated one, until the next rotation. Setting it acknowledges that root on the Mac can then choose the password. Ignored with EscrowCertificates or RetrievalMode device. Honored only from a configuration profile: a value in /Library/Preferences is ignored.", "property_order": 145, "type": "boolean", "default": false}}};
+const DOMAIN = "com.joshua-d-miller.macoslaps";
+const REPO = "https://github.com/joshua-d-miller/macOSLAPS/blob/main/integrations/";
+const props = MANIFEST.properties;
+const HIDDEN = new Set(["FirstPass"]);
+
+const MDMS = {
+  jamf:   { label: "Jamf Pro", dir: "jamf", files: { escrow: "macOSLAPS-Escrow-EA.zsh", status: "macOSLAPS-Status-EA.zsh" }, kind: "extension attributes" },
+  intune: { label: "Microsoft Intune", dir: "intune", files: { escrow: "macOSLAPS-Escrow-CustomAttribute.zsh", status: "macOSLAPS-Status-CustomAttribute.zsh" }, kind: "custom attributes" },
+  ws1:    { label: "Workspace ONE", dir: "workspace-one", files: { escrow: "macOSLAPS-Escrow-Sensor.zsh", status: "macOSLAPS-Status-Sensor.zsh" }, kind: "sensors" },
+  other:  { label: "Another MDM (Iru, Mosyle, …)", dir: "generic", files: { escrow: "macOSLAPS-Escrow.zsh", status: "macOSLAPS-Status.zsh" }, kind: "inventory scripts" },
+};
+const MODES = {
+  plain:  { label: "Escrow (plain text)", note: "The MDM stores the password as you'd see it. Simplest, like 3.x." },
+  cms:    { label: "Escrow (encrypted)", note: "The MDM stores it encrypted to your admins' certificates, so the MDM never holds the plain password." },
+  device: { label: "Device mode", note: "The MDM stores a reveal code; a technician enters it on the Mac to see the password, which then changes a few hours later." },
+  ad:     { label: "Active Directory", note: "The password goes on the computer object. The Mac must be bound." },
+};
+
+// Each answer sets these keys. Keys the user added by hand are kept.
+function keysForAnswers(a) {
+  const s = { LocalAdminAccount: a.account || "admin" };
+  if (a.mode === "ad") { s.Method = "AD"; s.ADSchema = "legacy"; }
+  else s.Method = "Local";
+  if (a.mode === "cms") s.EscrowCertificates = splitPEM(a.certs);
+  if (a.mode === "device") { s.RetrievalMode = "device"; s.RevealGracePeriod = 4; }
+  if (a.mdm === "jamf" && a.mode !== "ad") s.InventoryHook = "jamf";
+  return s;
+}
+function splitPEM(text) {
+  return (text.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g) || []);
+}
+
+const state = { answers: { mdm: "jamf", mode: "plain", account: "admin", certs: "" }, fromAnswers: {}, manual: {} };
+
+function radios(fieldset, name, options, current) {
+  for (const [value, o] of Object.entries(options)) {
+    const l = document.createElement("label"); l.className = "choice";
+    l.innerHTML = `<input type="radio" name="${name}" value="${value}" ${value === current ? "checked" : ""}><span>${o.label}${o.note ? `<small>${o.note}</small>` : ""}</span>`;
+    l.querySelector("input").addEventListener("change", () => { state.answers[name] = value; applyAnswers(); });
+    fieldset.appendChild(l);
+  }
+}
+
+function applyAnswers() {
+  const a = state.answers;
+  document.getElementById("q-certs-wrap").hidden = a.mode !== "cms";
+  state.fromAnswers = keysForAnswers(a);
+  render();
+}
+
+function current() { return { ...state.fromAnswers, ...state.manual }; }
+function defaultOf(key) { const d = props[key].default; return d === undefined ? (props[key].type === "boolean" ? false : props[key].type === "integer" ? 0 : props[key].type === "array" ? [] : "") : structuredClone(d); }
+
+function control(key, value) {
+  const p = props[key], set = v => { state.manual[key] = v; renderOutputsOnly(); };
+  const wrap = document.createElement("div"); wrap.className = "control";
+  if (p.enum) {
+    const sel = document.createElement("select");
+    p.enum.forEach(v => sel.add(new Option(v === "" ? "(none)" : v, v, false, v === value)));
+    sel.onchange = () => set(sel.value); wrap.appendChild(sel);
+  } else if (p.type === "boolean") {
+    const l = document.createElement("label"); l.className = "choice";
+    l.innerHTML = `<input type="checkbox" ${value ? "checked" : ""}><span>On</span>`;
+    l.querySelector("input").onchange = e => set(e.target.checked); wrap.appendChild(l);
+  } else if (p.type === "integer") {
+    const i = document.createElement("input"); i.type = "number"; i.value = value;
+    if (p.minimum !== undefined) i.min = p.minimum; if (p.maximum !== undefined) i.max = p.maximum;
+    i.oninput = () => { if (i.checkValidity() && i.value !== "") set(Number(i.value)); }; wrap.appendChild(i);
+  } else if (p.type === "array" && p.items && p.items.enum) {
+    p.items.enum.forEach(v => {
+      const l = document.createElement("label"); l.className = "choice";
+      l.innerHTML = `<input type="checkbox" ${value.includes(v) ? "checked" : ""}><span>${v}</span>`;
+      l.querySelector("input").onchange = e => set(e.target.checked ? [...current()[key], v] : current()[key].filter(x => x !== v));
+      wrap.appendChild(l);
+    });
+  } else if (p.type === "array") {
+    const t = document.createElement("textarea"); t.value = value.join("\n");
+    t.placeholder = "One item per line";
+    t.oninput = () => set(key === "EscrowCertificates" ? splitPEM(t.value) : t.value.split("\n").map(s => s.trim()).filter(Boolean));
+    wrap.appendChild(t);
+  } else if (p.type === "object") {
+    const g = document.createElement("div"); g.className = "req";
+    for (const [k, sub] of Object.entries(p.properties)) {
+      const l = document.createElement("label"); l.innerHTML = `${sub.title}<input type="number" min="${sub.minimum ?? 0}" value="${value[k] ?? 0}">`;
+      l.querySelector("input").oninput = e => { if (e.target.checkValidity()) set({ ...current()[key], [k]: Number(e.target.value) }); };
+      g.appendChild(l);
+    }
+    wrap.appendChild(g);
+  } else {
+    const i = document.createElement("input"); i.value = value; i.autocomplete = "off";
+    i.oninput = () => set(i.value); wrap.appendChild(i);
+  }
+  return wrap;
+}
+
+function ordered(keys) { return keys.sort((a, b) => props[a].property_order - props[b].property_order); }
+
+function render() {
+  const box = document.getElementById("settings"); box.innerHTML = "";
+  const cur = current();
+  for (const key of ordered(Object.keys(cur))) {
+    const div = document.createElement("div"); div.className = "setting";
+    const auto = key in state.fromAnswers && !(key in state.manual);
+    div.innerHTML = `<div class="name">${props[key].title}<code>${key}</code>${auto ? '<span class="from">from your answers</span>' : ""}</div>`;
+    const rm = document.createElement("button"); rm.className = "remove"; rm.textContent = "Remove";
+    rm.setAttribute("aria-label", `Remove ${props[key].title}`);
+    rm.onclick = () => { delete state.manual[key]; delete state.fromAnswers[key]; render(); };
+    div.appendChild(rm);
+    div.appendChild(control(key, cur[key]));
+    const d = document.createElement("div"); d.className = "desc"; d.textContent = props[key].description; div.appendChild(d);
+    box.appendChild(div);
+  }
+  const add = document.getElementById("add"); add.innerHTML = "";
+  add.add(new Option("Choose a setting…", ""));
+  for (const key of ordered(Object.keys(props).filter(k => !(k in cur) && !HIDDEN.has(k)))) add.add(new Option(props[key].title, key));
+  renderOutputsOnly();
+}
+
+function renderOutputsOnly() {
+  const a = state.answers, m = MDMS[a.mdm], ul = document.getElementById("scripts"); ul.innerHTML = "";
+  if (a.mode === "ad") { ul.innerHTML = `<li>No escrow script needed: the password is in Active Directory. Optional: <a href="${REPO}${m.dir}/${m.files.status}">${m.files.status}</a> to see each Mac's status in ${m.label}.</li>`; return; }
+  ul.innerHTML = `<li><a href="${REPO}${m.dir}/${m.files.escrow}">${m.files.escrow}</a>: collects the ${a.mode === "device" ? "reveal code" : a.mode === "cms" ? "encrypted password" : "password"}</li>
+    <li><a href="${REPO}${m.dir}/${m.files.status}">${m.files.status}</a>: each Mac's macOSLAPS status</li>
+    <li class="hint">Upload them to ${m.label} as ${m.kind}.</li>`;
+}
+
+// ---- Outputs ----
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+function plistValue(v, ind) {
+  if (typeof v === "boolean") return `${ind}<${v}/>`;
+  if (typeof v === "number") return `${ind}<integer>${v}</integer>`;
+  if (Array.isArray(v)) return v.length ? `${ind}<array>\n${v.map(x => plistValue(x, ind + "\t")).join("\n")}\n${ind}</array>` : `${ind}<array/>`;
+  if (typeof v === "object") return `${ind}<dict>\n${Object.entries(v).map(([k, x]) => `${ind}\t<key>${esc(k)}</key>\n${plistValue(x, ind + "\t")}`).join("\n")}\n${ind}</dict>`;
+  return `${ind}<string>${esc(v)}</string>`;
+}
+function mobileconfig(settings) {
+  const outer = crypto.randomUUID().toUpperCase(), inner = crypto.randomUUID().toUpperCase();
+  const payload = { PayloadType: DOMAIN, PayloadIdentifier: `${DOMAIN}.${inner}`, PayloadUUID: inner, PayloadVersion: 1, PayloadDisplayName: "macOSLAPS settings", ...settings };
+  const profile = { PayloadContent: [payload], PayloadDisplayName: "macOSLAPS", PayloadDescription: "macOSLAPS settings made with the profile builder.",
+                    PayloadIdentifier: `com.joshua-d-miller.macoslaps.profile.${outer}`, PayloadScope: "System", PayloadType: "Configuration", PayloadUUID: outer, PayloadVersion: 1 };
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n${plistValue(profile, "")}\n</plist>\n`;
+}
+function jamfSchema(settings) {
+  const s = structuredClone(MANIFEST);
+  for (const [k, v] of Object.entries(settings)) s.properties[k].default = v;
+  return JSON.stringify(s, null, 2) + "\n";
+}
+function download(name, type, text) {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// ---- Wire up ----
+radios(document.getElementById("q-mdm"), "mdm", MDMS, state.answers.mdm);
+radios(document.getElementById("q-mode"), "mode", MODES, state.answers.mode);
+document.getElementById("q-account").oninput = e => { state.answers.account = e.target.value.trim(); applyAnswers(); };
+document.getElementById("q-certs").oninput = e => { state.answers.certs = e.target.value; applyAnswers(); };
+document.getElementById("add").onchange = e => { const k = e.target.value; if (k) { state.manual[k] = defaultOf(k); render(); } };
+document.getElementById("dl-mobileconfig").onclick = () => download("macOSLAPS.mobileconfig", "application/x-apple-aspen-config", mobileconfig(current()));
+document.getElementById("dl-jamf").onclick = () => download("macOSLAPS-jamf-schema.json", "application/json", jamfSchema(current()));
+window.__builder = { current, mobileconfig, jamfSchema, state, applyAnswers };
+applyAnswers();
+</script>
+</body>
+</html>
