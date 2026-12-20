@@ -101,8 +101,9 @@ const HIDDEN = new Set(["FirstPass"]);
 const MDMS = {
   jamf:   { label: "Jamf Pro", dir: "jamf", files: { escrow: "macOSLAPS-Escrow-EA.zsh", status: "macOSLAPS-Status-EA.zsh" }, kind: "extension attributes" },
   intune: { label: "Microsoft Intune", dir: "intune", files: { escrow: "macOSLAPS-Escrow-CustomAttribute.zsh", status: "macOSLAPS-Status-CustomAttribute.zsh" }, kind: "custom attributes" },
-  ws1:    { label: "Workspace ONE", dir: "workspace-one", files: { escrow: "macOSLAPS-Escrow-Sensor.zsh", status: "macOSLAPS-Status-Sensor.zsh" }, kind: "sensors" },
-  other:  { label: "Another MDM (Iru, Mosyle, …)", dir: "generic", files: { escrow: "macOSLAPS-Escrow.zsh", status: "macOSLAPS-Status.zsh" }, kind: "inventory scripts" },
+  simplemdm: { label: "SimpleMDM", dir: "generic", files: { escrow: "macOSLAPS-Escrow.zsh", status: "macOSLAPS-Status.zsh" }, kind: "scripts that fill custom attributes" },
+  fleet:  { label: "Fleet", dir: "generic", files: { escrow: "macOSLAPS-Escrow.zsh", status: "macOSLAPS-Status.zsh" }, kind: "scripts" },
+  other:  { label: "Another MDM (Workspace ONE, Iru, Mosyle, Addigy, …)", dir: "generic", files: { escrow: "macOSLAPS-Escrow.zsh", status: "macOSLAPS-Status.zsh" }, kind: "custom inventory scripts", extra: `Workspace ONE: use the sensors in <a href="${REPO}workspace-one/">workspace-one/</a> instead.` },
 };
 const MODES = {
   plain:  { label: "Escrow (plain text)", note: "The MDM stores the password as you'd see it. Simplest, like 3.x." },
@@ -216,7 +217,7 @@ function renderOutputsOnly() {
   if (a.mode === "ad") { ul.innerHTML = `<li>No escrow script needed: the password is in Active Directory. Optional: <a href="${REPO}${m.dir}/${m.files.status}">${m.files.status}</a> to see each Mac's status in ${m.label}.</li>`; return; }
   ul.innerHTML = `<li><a href="${REPO}${m.dir}/${m.files.escrow}">${m.files.escrow}</a>: collects the ${a.mode === "device" ? "reveal code" : a.mode === "cms" ? "encrypted password" : "password"}</li>
     <li><a href="${REPO}${m.dir}/${m.files.status}">${m.files.status}</a>: each Mac's macOSLAPS status</li>
-    <li class="hint">Upload them to ${m.label} as ${m.kind}.</li>`;
+    <li class="hint">Upload them to ${a.mdm === "other" ? "your MDM" : m.label} as ${m.kind}.${m.extra ? " " + m.extra : ""}</li>`;
 }
 
 // ---- Outputs ----
