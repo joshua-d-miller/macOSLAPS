@@ -30,6 +30,9 @@ Answer a few questions for a working setup, or start from the profile you use wi
 <textarea id="pb-q-certs" name="certs" rows="8" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----" aria-describedby="pb-q-certs-about"></textarea>
 <p id="pb-q-certs-about" class="pb-hint">RSA certificates only, without their private keys. Your admins keep the keys to decrypt the password.</p>
 </div>
+<div data-pb="notify" hidden>
+<label><input type="checkbox" name="notify" checked> <span><strong>Show notifications</strong> when the password is revealed, 15 minutes before it changes, and when it has changed. The menu bar countdown shows either way.</span></label>
+</div>
 </fieldset>
 <fieldset>
 <legend>Which accounts are admins?</legend>
@@ -57,10 +60,10 @@ Answer a few questions for a working setup, or start from the profile you use wi
 
 Use **one** of them, not both:
 
-- **`macOSLAPS.mobileconfig`** works with any MDM that takes a custom configuration profile. It isn't signed. Besides your settings it has the two payloads macOSLAPS needs to run quietly:
+- **`macOSLAPS.mobileconfig`** works with any MDM that takes a custom configuration profile. It isn't signed. Besides your settings it has:
     - **Managed Login Items**: no "Background Items Added" notice, and users can't turn macOSLAPS off. macOS accepts it only from an MDM, not when you open the file on a Mac.
-    - **Notifications**: macOSLAPS's notifications are allowed without asking the user.
-- **`macOSLAPS-jamf-schema.json`** is for Jamf Pro: Configuration Profiles → Application & Custom Settings → External Applications → Add, source **Custom Schema**, preference domain `com.joshua-d-miller.macoslaps`, then paste the file as the schema. The form should open with your choices as its defaults. Check them before you save. A schema can hold only macOSLAPS's own settings, so add the two payloads above in Jamf Pro yourself (see [MDM setup](mdm.md#settings-profile)), or upload the `.mobileconfig` instead.
+    - **Notifications**, in device mode only: macOSLAPS's notifications are on or off as you chose, without asking the user. In the other modes macOSLAPS never sends any.
+- **`macOSLAPS-jamf-schema.json`** is for Jamf Pro: Configuration Profiles → Application & Custom Settings → External Applications → Add, source **Custom Schema**, preference domain `com.joshua-d-miller.macoslaps`, then paste the file as the schema. The form should open with your choices as its defaults. Check them before you save. A schema can hold only macOSLAPS's own settings, so add the payloads above in Jamf Pro yourself (see [MDM setup](mdm.md#settings-profile)), or upload the `.mobileconfig` instead.
 
 Deploy the profile **before** you install macOSLAPS, and try it on a test Mac first: `sudo macOSLAPS -showConfig` lists the settings in effect.
 

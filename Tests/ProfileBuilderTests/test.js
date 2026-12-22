@@ -57,17 +57,23 @@ test("a profile that would not do what was asked is refused", () => {
 test("the .mobileconfig is a valid plist with every value intact", () => {
   const all = Object.fromEntries(Object.entries(schema.properties).filter(([, p]) => "default" in p).map(([k, p]) => [k, p.default]));
   Object.assign(all, { RemovePassChars: `<&>'"`, PasswordSeparator: " ", PreferredDC: "a\u0001b", ApprovedAdmins: ["zoë", "group:x & y"], EscrowCertificates: [PEM(1)] });
-  const profile = readPlist(b.mobileconfig(all)), [payload, items, notes] = profile.PayloadContent;
+  const profile = readPlist(b.mobileconfig(all)), [payload, items] = profile.PayloadContent;
   assert.equal(profile.PayloadType, "Configuration");
   assert.equal(profile.PayloadScope, "System");
   assert.equal(payload.PayloadType, "com.joshua-d-miller.macoslaps");
-  assert.equal(new Set([profile, payload, items, notes].map(p => p.PayloadUUID)).size, 4);
+  assert.equal(new Set([profile, payload, items].map(p => p.PayloadUUID)).size, 3);
   assert.equal(items.PayloadType, "com.apple.servicemanagement");
   assert.deepEqual(items.Rules.map(x => [x.RuleType, x.RuleValue]), [["TeamIdentifier", "9UYK4F9BSM"]]);
-  assert.equal(notes.PayloadType, "com.apple.notificationsettings");
-  assert.equal(notes.NotificationSettings[0].BundleIdentifier, "com.joshua-d-miller.macoslaps");
   for (const [k, v] of Object.entries(all)) assert.deepEqual(payload[k], k === "PreferredDC" ? "ab" : v, k);
   assert.notEqual(readPlist(b.mobileconfig(all)).PayloadUUID, profile.PayloadUUID);
+});
+
+test("only device mode gets a Notifications payload, on or off as chosen", () => {
+  const notes = (s, on) => readPlist(b.mobileconfig(s, on)).PayloadContent.find(p => p.PayloadType === "com.apple.notificationsettings")?.NotificationSettings;
+  for (const mode of ["plain", "cms", "ad"]) assert.equal(notes(b.fromAnswers(answers({ mode })), true), undefined, mode);
+  const device = b.fromAnswers(answers({ mode: "device" }));
+  assert.deepEqual(notes(device, true), [{ BundleIdentifier: "com.joshua-d-miller.macoslaps", NotificationsEnabled: true }]);
+  assert.equal(notes(device, false)[0].NotificationsEnabled, false);
 });
 
 test("the Jamf Pro schema carries the choices as defaults and changes nothing else", () => {

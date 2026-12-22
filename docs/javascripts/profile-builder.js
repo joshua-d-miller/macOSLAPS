@@ -180,7 +180,7 @@
     if (typeof v === "object") return `<dict>\n${Object.entries(v).map(([k, x]) => `<key>${xml(k)}</key>\n${plist(x)}\n`).join("")}</dict>`;
     return `<string>${xml(v)}</string>`;
   }
-  function mobileconfig(s) {
+  function mobileconfig(s, notify) {
     const payload = (type, name, content) => {
       const id = crypto.randomUUID().toUpperCase();
       return { PayloadType: type, PayloadIdentifier: `${DOMAIN}.${id}`, PayloadUUID: id, PayloadVersion: 1, PayloadDisplayName: name, ...content };
@@ -195,8 +195,9 @@ ${plist({
         // No "Background Items Added" notice, and users can't turn the items off.
         payload("com.apple.servicemanagement", "macOSLAPS background items",
           { Rules: [{ RuleType: "TeamIdentifier", RuleValue: "9UYK4F9BSM", Comment: "macOSLAPS (Joshua D. Miller)" }] }),
-        payload("com.apple.notificationsettings", "macOSLAPS notifications",
-          { NotificationSettings: [{ BundleIdentifier: DOMAIN, NotificationsEnabled: true }] }),
+        // Escrow Macs never notify. Off needs the payload too, or macOS asks the user.
+        ...(s.RetrievalMode === "device" ? [payload("com.apple.notificationsettings", "macOSLAPS notifications",
+          { NotificationSettings: [{ BundleIdentifier: DOMAIN, NotificationsEnabled: notify }] })] : []),
       ],
       PayloadDisplayName: "macOSLAPS", PayloadIdentifier: `${DOMAIN}.profile.${outer}`, PayloadScope: "System",
       PayloadType: "Configuration", PayloadUUID: outer, PayloadVersion: 1,
@@ -278,6 +279,7 @@ ${plist({
     function showRest() {
       const a = state.answers, m = MDMS[a.mdm], what = { cms: "encrypted password", device: "reveal code" }[a.mode] || "password";
       $("certs").hidden = a.mode !== "cms";
+      $("notify").hidden = settings(state).RetrievalMode !== "device";
       $("jamf").hidden = a.mdm !== "jamf";
       $("error").textContent = "";
       const link = path => el("a", { href: REPO + path }, path.split("/")[1]);
@@ -331,7 +333,7 @@ ${plist({
       form.querySelector(`#pb-${key}:not([role]), #pb-${key} input`).focus();
     };
     form.onsubmit = e => e.preventDefault();
-    $("mobileconfig").onclick = () => save("macOSLAPS.mobileconfig", "application/x-apple-aspen-config", mobileconfig);
+    $("mobileconfig").onclick = () => save("macOSLAPS.mobileconfig", "application/x-apple-aspen-config", s => mobileconfig(s, form.elements.notify.checked));
     $("jamf").onclick = () => save("macOSLAPS-jamf-schema.json", "application/json", s => jamfSchema(schema, s));
     showAll();
     form.hidden = false;
