@@ -5,7 +5,7 @@ macOSLAPS 4.0 installs over 3.x and over the earlier 4.0.0 (845) prerelease, and
 ## Before you install
 
 1. **Check the admin group.** Admin group protection is new and on by default: the first run removes admins you haven't approved. Set `ApprovedAdmins`, or `AdminGroupPolicy report`, in your profile first. See [Admin group protection](admin-group.md).
-2. **Move your profile to the new domain** when you can: `com.joshua-d-miller.macoslaps`. The keys are unchanged. Profiles for `edu.psu.macoslaps` keep working through 4.x with a warning in the log, and you can split settings across both (the new domain wins key by key).
+2. **Move your profile to the new domain** when you can: `com.joshua-d-miller.macoslaps`. The keys are unchanged, and the [profile builder](profile-builder.md) converts your profile. Profiles for `edu.psu.macoslaps` keep working through 4.x with a warning in the log, and you can split settings across both (the new domain wins key by key).
 3. **Update anything that looks for the old names** (see [What to watch out for](#what-to-watch-out-for)).
 4. **Replace your MDM scripts and extension attributes** with this release's. They use the new paths, and the earlier ones mishandled passwords containing a backslash.
 5. **Make sure your MDM has the current password** (`-escrow` or your inventory), in case you need to roll back.

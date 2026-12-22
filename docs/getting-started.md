@@ -51,7 +51,7 @@ See [secureToken and FileVault](secure-token.md) for why.
 
 ## 3. Allow the background items (recommended)
 
-macOSLAPS installs two LaunchDaemons and a LaunchAgent. Without a profile, macOS shows users a "Background Items Added" notification. A **Managed Login Items** (Service Management) profile with team identifier **`9UYK4F9BSM`** covers all three and keeps users from turning them off.
+macOSLAPS installs two LaunchDaemons and a LaunchAgent. Without a profile, macOS shows users a "Background Items Added" notification. A **Managed Login Items** (Service Management) profile with team identifier **`9UYK4F9BSM`** covers all three and keeps users from turning them off. A `.mobileconfig` from the [profile builder](profile-builder.md) already includes it.
 
 ## 4. Install the package
 

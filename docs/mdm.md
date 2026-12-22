@@ -36,7 +36,7 @@ Deliver settings in a configuration profile for the preference domain `com.joshu
 
 The [settings reference](settings.md) lists every key.
 
-Two more payloads help:
+Two more payloads help (a `.mobileconfig` from the profile builder includes both):
 
 - **Managed Login Items** (Service Management) with team identifier `9UYK4F9BSM`: no "Background Items Added" notification, and users can't turn macOSLAPS off.
 - **Notifications** for `com.joshua-d-miller.macoslaps`, if you use [device mode](retrieval/device-mode.md).

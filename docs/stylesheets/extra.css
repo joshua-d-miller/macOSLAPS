@@ -230,6 +230,7 @@ body {
 /* ---------- Profile builder (docs/profile-builder.md) ---------- */
 #pb-form fieldset,
 .pb-setting {
+  min-width: 0;
   margin: 0 0 1rem;
   padding: 0.8rem 1rem;
   background: var(--site-surface);
@@ -294,6 +295,9 @@ body {
   color: var(--site-muted);
   font-size: 0.75rem;
   font-weight: 400;
+}
+#pb-form [data-pb="notes"]:empty {
+  display: none;
 }
 .md-typeset .pb-error {
   font-weight: 650;

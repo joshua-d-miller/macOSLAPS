@@ -1,10 +1,16 @@
 # Profile builder
 
-Answer a few questions for a working setup, then add or remove any setting. Everything happens in your browser: nothing you type is sent anywhere.
+Answer a few questions for a working setup, or start from the profile you use with 3.x. Then add or remove any setting. Everything happens in your browser: nothing you type is sent anywhere.
 
 <p id="pb-status" role="status">Loading the settings… (this page needs JavaScript)</p>
 
 <form id="pb-form" hidden>
+<fieldset>
+<legend>Already have a macOSLAPS profile? (optional)</legend>
+<label for="pb-file">Choose your .mobileconfig or .plist, from 3.x or 4.0, or drop it on the button</label>
+<input id="pb-file" data-pb="file" type="file" accept=".mobileconfig,.plist,.xml">
+<div role="status"><ul data-pb="notes"></ul></div>
+</fieldset>
 <div data-pb="questions">
 <fieldset>
 <legend>Which MDM do you use?</legend>
@@ -51,10 +57,15 @@ Answer a few questions for a working setup, then add or remove any setting. Ever
 
 Use **one** of them, not both:
 
-- **`macOSLAPS.mobileconfig`** works with any MDM that takes a custom configuration profile. It isn't signed.
-- **`macOSLAPS-jamf-schema.json`** is for Jamf Pro: Configuration Profiles → Application & Custom Settings → External Applications → Add, source **Custom Schema**, preference domain `com.joshua-d-miller.macoslaps`, then paste the file as the schema. The form should open with your choices as its defaults. Check them before you save.
+- **`macOSLAPS.mobileconfig`** works with any MDM that takes a custom configuration profile. It isn't signed. Besides your settings it has the two payloads macOSLAPS needs to run quietly:
+    - **Managed Login Items**: no "Background Items Added" notice, and users can't turn macOSLAPS off. macOS accepts it only from an MDM, not when you open the file on a Mac.
+    - **Notifications**: macOSLAPS's notifications are allowed without asking the user.
+- **`macOSLAPS-jamf-schema.json`** is for Jamf Pro: Configuration Profiles → Application & Custom Settings → External Applications → Add, source **Custom Schema**, preference domain `com.joshua-d-miller.macoslaps`, then paste the file as the schema. The form should open with your choices as its defaults. Check them before you save. A schema can hold only macOSLAPS's own settings, so add the two payloads above in Jamf Pro yourself (see [MDM setup](mdm.md#settings-profile)), or upload the `.mobileconfig` instead.
 
 Deploy the profile **before** you install macOSLAPS, and try it on a test Mac first: `sudo macOSLAPS -showConfig` lists the settings in effect.
+
+!!! warning "Replacing a 3.x profile"
+    Keep the old profile until every Mac runs 4.0: 3.x reads only the old domain, `edu.psu.macoslaps`. Both can be installed at once, and 4.0 prefers the new one. See [Upgrading from 3.x](upgrading.md).
 
 !!! info "The account's current password isn't in the profile"
     An account with a secureToken needs its current password once, for the first rotation. This page leaves out `FirstPass`, so a shared password never sits in a downloaded file. Run the first rotation from your MDM instead:

@@ -56,9 +56,117 @@
       return "Paste at least one certificate (PEM). Without one, the password would be collected in plain text.";
     if (a.mode === "device" && s.RetrievalMode !== "device")
       return "Device mode needs RetrievalMode set to device. Without it, the MDM would collect the password itself.";
-    if ((a.mode === "ad") !== (s.Method === "AD") && (s.Method ?? "auto") !== "auto")
+    if (a.mode !== "device" && (a.mode === "ad") !== (s.Method === "AD") && (s.Method ?? "auto") !== "auto")
       return `You chose ${a.mode === "ad" ? "Active Directory" : "your MDM"} for the password, but Method is ${s.Method}.`;
     return "";
+  }
+
+  // ---------- An existing profile ----------
+  const LEGACY_DOMAIN = "edu.psu.macoslaps";
+  // Same aliases as macOSLAPS/Preferences/Preferences.swift.
+  const KEY_ALIASES = { PasswordSeperator: "PasswordSeparator" };
+  const REQUIREMENTS = { upper: "Uppercase", lower: "Lowercase", number: "Number", symbol: "Symbol" };
+
+  // The XML inside a .mobileconfig or .plist (a signed profile wraps it in other bytes).
+  function plistText(text) {
+    if (text.startsWith("bplist")) throw new Error("This is a binary property list. Convert it first: plutil -convert xml1 <file>");
+    const xml = text.match(/<\?xml[\s\S]*<\/plist>/);
+    if (!xml) throw new Error("This isn't a configuration profile or a property list.");
+    return xml[0];
+  }
+  // An XML element of a plist, as a JavaScript value.
+  function fromPlist(e) {
+    const items = [...e.children];
+    if (e.tagName === "dict") return Object.fromEntries(items.flatMap((c, i) =>
+      c.tagName === "key" && items[i + 1] ? [[c.textContent, fromPlist(items[i + 1])]] : []));
+    if (e.tagName === "array") return items.map(fromPlist);
+    if (e.tagName === "integer" || e.tagName === "real") return Number(e.textContent);
+    if (e.tagName === "true" || e.tagName === "false") return e.tagName === "true";
+    return e.textContent;
+  }
+
+  const isDict = v => typeof v === "object" && v !== null && !Array.isArray(v);
+  const pem = c => c.includes("-----BEGIN") ? c
+    : `-----BEGIN CERTIFICATE-----\n${c.replace(/\s/g, "").replace(/(.{64})(?=.)/g, "$1\n")}\n-----END CERTIFICATE-----`;
+  // A value as macOSLAPS would read it ("16" is a number, "no" is false), or undefined.
+  function coerce(p, v) {
+    if (p.type === "object") {
+      if (!isDict(v)) return undefined;
+      const out = { ...p.default };
+      for (const [k, x] of Object.entries(v)) {
+        const name = REQUIREMENTS[k.toLowerCase().replace(/case$|s$/, "")];
+        if (name) out[name] = coerce(p.properties[name], x) ?? 0;
+      }
+      return out;
+    }
+    if (p.type === "array") {
+      const list = (Array.isArray(v) ? v : [v]).map(x => coerce(p.items, x));
+      return list.includes(undefined) ? undefined : list.filter(Boolean);
+    }
+    if (isDict(v) || Array.isArray(v)) return undefined;
+    const text = String(v).trim();
+    if (p.type === "boolean") return { true: true, yes: true, 1: true, false: false, no: false, 0: false }[text.toLowerCase()];
+    if (p.type === "integer") {
+      const n = Number(text);
+      return /^-?\d+$/.test(text) && n >= (p.minimum ?? n) && n <= (p.maximum ?? n) ? n : undefined;
+    }
+    if (p.enum) return p.enum.find(x => x.toLowerCase() === text.toLowerCase().replace(/^active ?directory$/, "ad"));
+    return String(v);
+  }
+
+  // The settings for each macOSLAPS domain in a profile, however its MDM wrapped them.
+  function findSettings(profile) {
+    const found = {}, others = [];
+    const add = (domain, s) => { found[domain] = { ...found[domain], ...s }; };
+    if (!Array.isArray(profile.PayloadContent)) { add(LEGACY_DOMAIN, profile); return { found, others }; }
+    for (const payload of profile.PayloadContent.filter(isDict)) {
+      if ([DOMAIN, LEGACY_DOMAIN].includes(payload.PayloadType)) { add(payload.PayloadType, payload); continue; }
+      let ours = false;
+      for (const domain of [DOMAIN, LEGACY_DOMAIN]) for (const forced of payload.PayloadContent?.[domain]?.Forced || []) {
+        add(domain, forced.mcx_preference_settings); ours = true;
+      }
+      if (!ours) others.push(payload.PayloadType);
+    }
+    return { found, others };
+  }
+
+  // The builder's state for an existing profile, and what the admin should know.
+  function convert(schema, profile, answers) {
+    const { found, others } = findSettings(isDict(profile) ? profile : {});
+    const notes = [], imported = {}, unread = [], unknown = [];
+    // The new domain wins key by key, as on the Mac.
+    for (const [given, value] of Object.entries({ ...found[LEGACY_DOMAIN], ...found[DOMAIN] })) {
+      const key = KEY_ALIASES[given] || given, p = schema.properties[key];
+      if (key.startsWith("Payload") || (key !== given && key in imported)) continue;
+      if (!p) { unknown.push(given); continue; }
+      if (NOT_OFFERED.includes(key)) { notes.push(`${key} was left out, so the password isn't in the new file. See “The account's current password” below.`); continue; }
+      const v = coerce(p, value);
+      if (v === undefined) unread.push(key); else imported[key] = v;
+    }
+    if (!Object.keys(imported).length) throw new Error("There are no macOSLAPS settings in this file.");
+    if (imported.EscrowCertificates) imported.EscrowCertificates = imported.EscrowCertificates.map(pem);
+
+    if (!("Method" in imported)) {
+      imported.Method = "auto";
+      if (!found[DOMAIN]) notes.push("Your profile doesn't set Method. 3.x used Active Directory then; 4.0 uses it only on Macs bound to it, and stores the password for your MDM on the others. Check that Method below is what you want.");
+    }
+    if (!imported.ApprovedAdmins?.length && !("AdminGroupPolicy" in imported))
+      notes.push("New in 4.0: on its first run macOSLAPS removes every admin you haven't listed. Fill in “Other accounts that should stay admins” before you deploy.");
+    if (unread.length) notes.push(`Not copied, because the value isn't valid (macOSLAPS uses its default): ${unread.join(", ")}.`);
+    if (unknown.length) notes.push(`Not macOSLAPS settings, so not copied: ${unknown.join(", ")}.`);
+    if (others.length) notes.push(`Other payloads in the file, not copied: ${others.join(", ")}.`);
+
+    const state = newState({
+      ...answers,
+      mode: imported.RetrievalMode === "device" ? "device" : imported.Method !== "Local" ? "ad" : imported.EscrowCertificates?.length ? "cms" : "plain",
+      account: imported.LocalAdminAccount || "admin",
+      admins: (imported.ApprovedAdmins || []).join("\n"),
+      certs: (imported.EscrowCertificates || []).join("\n"),
+    });
+    const answered = fromAnswers(state.answers);
+    for (const [key, value] of Object.entries(imported))
+      if (JSON.stringify(value) !== JSON.stringify(answered[key])) set(state, key, value);
+    return { state, notes };
   }
 
   // ---------- Downloads ----------
@@ -73,15 +181,23 @@
     return `<string>${xml(v)}</string>`;
   }
   function mobileconfig(s) {
-    const outer = crypto.randomUUID().toUpperCase(), inner = crypto.randomUUID().toUpperCase();
+    const payload = (type, name, content) => {
+      const id = crypto.randomUUID().toUpperCase();
+      return { PayloadType: type, PayloadIdentifier: `${DOMAIN}.${id}`, PayloadUUID: id, PayloadVersion: 1, PayloadDisplayName: name, ...content };
+    };
+    const outer = crypto.randomUUID().toUpperCase();
     return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 ${plist({
-      PayloadContent: [{
-        PayloadType: DOMAIN, PayloadIdentifier: `${DOMAIN}.${inner}`, PayloadUUID: inner, PayloadVersion: 1,
-        PayloadDisplayName: "macOSLAPS settings", ...s,
-      }],
+      PayloadContent: [
+        payload(DOMAIN, "macOSLAPS settings", s),
+        // No "Background Items Added" notice, and users can't turn the items off.
+        payload("com.apple.servicemanagement", "macOSLAPS background items",
+          { Rules: [{ RuleType: "TeamIdentifier", RuleValue: "9UYK4F9BSM", Comment: "macOSLAPS (Joshua D. Miller)" }] }),
+        payload("com.apple.notificationsettings", "macOSLAPS notifications",
+          { NotificationSettings: [{ BundleIdentifier: DOMAIN, NotificationsEnabled: true }] }),
+      ],
       PayloadDisplayName: "macOSLAPS", PayloadIdentifier: `${DOMAIN}.profile.${outer}`, PayloadScope: "System",
       PayloadType: "Configuration", PayloadUUID: outer, PayloadVersion: 1,
     })}
@@ -144,6 +260,20 @@ ${plist({
     };
     const state = newState(read());
 
+    async function open(file) {
+      const list = $("notes");
+      try {
+        const doc = new DOMParser().parseFromString(plistText(await file.text()), "text/xml");
+        const root = doc.querySelector("plist > *");
+        if (!root || doc.querySelector("parsererror")) throw new Error("The file's XML can't be read. If the profile is signed, export it unsigned.");
+        const { state: next, notes } = convert(schema, fromPlist(root), read());
+        Object.assign(state, next);
+        for (const name of ["mode", "account", "admins", "certs"]) form.elements[name].value = state.answers[name];
+        showAll();
+        list.replaceChildren(...[`Opened ${file.name}. Your settings are filled in below.`, ...notes].map(n => el("li", {}, n)));
+      } catch (e) { list.replaceChildren(el("li", {}, e.message)); }
+    }
+
     // Everything but the list, so typing in a field doesn't rebuild it.
     function showRest() {
       const a = state.answers, m = MDMS[a.mdm], what = { cms: "encrypted password", device: "reveal code" }[a.mode] || "password";
@@ -190,6 +320,7 @@ ${plist({
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     }
 
+    $("file").onchange = e => { if (e.target.files[0]) open(e.target.files[0]); };
     $("questions").oninput = () => { answer(state, read()); showAll(); };
     $("add").onchange = e => {
       const key = e.target.value;
@@ -207,7 +338,7 @@ ${plist({
   }
 
   if (typeof module !== "undefined") {
-    module.exports = { MDMS, fromAnswers, newState, set, remove, settings, answer, problem, mobileconfig, jamfSchema };
+    module.exports = { MDMS, plistText, fromPlist, convert, fromAnswers, newState, set, remove, settings, answer, problem, mobileconfig, jamfSchema };
     return;
   }
   const form = document.getElementById("pb-form"), status = document.getElementById("pb-status");

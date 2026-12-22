@@ -50,16 +50,22 @@ test("a profile that would not do what was asked is refused", () => {
   assert.equal(check(answers({ mode: "cms", certs: PEM(1) })), "");
   assert.match(check(answers({ mode: "device" }), { RetrievalMode: "escrow" }), /RetrievalMode/);
   assert.match(check(answers({ mode: "ad" }), { Method: "Local" }), /Method/);
+  assert.match(check(answers(), { Method: "AD" }), /Method/);
+  assert.equal(check(answers({ mode: "device" }), { Method: "AD" }), "");   // device mode works with AD
 });
 
 test("the .mobileconfig is a valid plist with every value intact", () => {
   const all = Object.fromEntries(Object.entries(schema.properties).filter(([, p]) => "default" in p).map(([k, p]) => [k, p.default]));
   Object.assign(all, { RemovePassChars: `<&>'"`, PasswordSeparator: " ", PreferredDC: "a\u0001b", ApprovedAdmins: ["zoë", "group:x & y"], EscrowCertificates: [PEM(1)] });
-  const profile = readPlist(b.mobileconfig(all)), [payload] = profile.PayloadContent;
+  const profile = readPlist(b.mobileconfig(all)), [payload, items, notes] = profile.PayloadContent;
   assert.equal(profile.PayloadType, "Configuration");
   assert.equal(profile.PayloadScope, "System");
   assert.equal(payload.PayloadType, "com.joshua-d-miller.macoslaps");
-  assert.notEqual(profile.PayloadUUID, payload.PayloadUUID);
+  assert.equal(new Set([profile, payload, items, notes].map(p => p.PayloadUUID)).size, 4);
+  assert.equal(items.PayloadType, "com.apple.servicemanagement");
+  assert.deepEqual(items.Rules.map(x => [x.RuleType, x.RuleValue]), [["TeamIdentifier", "9UYK4F9BSM"]]);
+  assert.equal(notes.PayloadType, "com.apple.notificationsettings");
+  assert.equal(notes.NotificationSettings[0].BundleIdentifier, "com.joshua-d-miller.macoslaps");
   for (const [k, v] of Object.entries(all)) assert.deepEqual(payload[k], k === "PreferredDC" ? "ab" : v, k);
   assert.notEqual(readPlist(b.mobileconfig(all)).PayloadUUID, profile.PayloadUUID);
 });
@@ -77,4 +83,63 @@ test("every script the page links to exists", () => {
   const fs = require("node:fs"), path = require("node:path");
   for (const m of Object.values(b.MDMS)) for (const f of [m.escrow, m.status])
     assert.ok(fs.existsSync(path.join(__dirname, "../../integrations", f)), f);
+});
+
+// Python stands in for the browser's XML parser: nested { tagName, children, textContent }.
+const parse = xml => JSON.parse(execFileSync("python3", ["-c", `
+import json, sys, xml.etree.ElementTree as E
+def d(e): return {"tagName": e.tag, "children": [d(c) for c in e], "textContent": "".join(e.itertext())}
+print(json.dumps(d(E.fromstring(sys.stdin.buffer.read()))))`], { input: xml }));
+const convert = xml => b.convert(schema, b.fromPlist(parse(b.plistText(xml)).children[0]), answers());
+const plist = body => `<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict>${body}</dict></plist>`;
+const LEGACY = "edu.psu.macoslaps";
+
+test("the 3.x example converts, and keeps 3.x's choice of Method to the Mac", () => {
+  const { state, notes } = convert(require("node:fs").readFileSync(require("node:path").join(__dirname, "../../PLIST Example/edu.psu.macoslaps.plist"), "utf8"));
+  const s = b.settings(state);
+  assert.deepEqual([s.DaysTillExpiration, s.LocalAdminAccount, s.PasswordLength, s.RemovePassChars, s.Method], [30, "admin", 14, "{}[]|", "auto"]);
+  assert.equal(b.problem(state.answers, s), "");
+  assert.match(notes.join("\n"), /Method/);
+  assert.match(notes.join("\n"), /removes every admin/);
+});
+
+test("a 3.x profile's values are read the way macOSLAPS reads them", () => {
+  const inner = `<key>PayloadType</key><string>${LEGACY}</string><key>PayloadUUID</key><string>x</string>
+    <key>Method</key><string>local</string><key>LocalAdminAccount</key><string>ladmin</string>
+    <key>PasswordLength</key><string>16</string><key>RemoveKeychain</key><string>no</string>
+    <key>PasswordSeperator</key><string>.</string><key>ExclusionSets</key><string>Symbols</string>
+    <key>PasswordRequirements</key><dict><key>upper</key><integer>2</integer></dict>
+    <key>DaysTillExpiration</key><integer>0</integer><key>FirstPass</key><string>hunter2</string><key>Bogus</key><true/>`;
+  // Bytes around the XML, as in a signed profile.
+  const { state, notes } = convert("\u0000junk" + plist(`<key>PayloadContent</key><array><dict>${inner}</dict>
+    <dict><key>PayloadType</key><string>com.apple.TCC</string></dict></array>`) + "junk");
+  const s = b.settings(state), said = notes.join("\n");
+  assert.deepEqual([s.Method, s.LocalAdminAccount, s.PasswordLength, s.RemoveKeychain, s.PasswordSeparator, s.ExclusionSets],
+    ["Local", "ladmin", 16, false, ".", ["symbols"]]);
+  assert.deepEqual(s.PasswordRequirements, { Lowercase: 0, Uppercase: 2, Number: 0, Symbol: 0 });
+  assert.ok(!("DaysTillExpiration" in s) && !("FirstPass" in s) && !("Bogus" in s));
+  for (const word of [/DaysTillExpiration/, /FirstPass/, /Bogus/, /com\.apple\.TCC/]) assert.match(said, word);
+  assert.ok(!said.includes("hunter2"));
+});
+
+test("Jamf Pro's wrapping is unwrapped, and the new domain wins", () => {
+  const forced = (domain, days) => `<key>${domain}</key><dict><key>Forced</key><array><dict><key>mcx_preference_settings</key>
+    <dict><key>DaysTillExpiration</key><integer>${days}</integer><key>ApprovedAdmins</key><array><string>alice</string></array></dict></dict></array></dict>`;
+  const { state, notes } = convert(plist(`<key>PayloadContent</key><array><dict><key>PayloadType</key><string>com.apple.ManagedClient.preferences</string>
+    <key>PayloadContent</key><dict>${forced("com.joshua-d-miller.macoslaps", 7)}${forced(LEGACY, 90)}</dict></dict></array>`));
+  assert.equal(b.settings(state).DaysTillExpiration, 7);
+  assert.equal(state.answers.admins, "alice");
+  assert.doesNotMatch(notes.join("\n"), /removes every admin/);
+});
+
+test("escrow certificates survive, as PEM or base64, and set the answer", () => {
+  const { state } = convert(plist(`<key>Method</key><string>Local</string><key>EscrowCertificates</key><array><string>${PEM(1)}</string><data>QUJD</data></array>`));
+  assert.equal(state.answers.mode, "cms");
+  assert.deepEqual(b.settings(state).EscrowCertificates, [PEM(1), "-----BEGIN CERTIFICATE-----\nQUJD\n-----END CERTIFICATE-----"]);
+});
+
+test("a file without macOSLAPS settings is refused", () => {
+  assert.throws(() => convert(plist("<key>PayloadContent</key><array/>")), /no macOSLAPS settings/);
+  assert.throws(() => b.plistText("bplist00..."), /plutil/);
+  assert.throws(() => b.plistText("hello"), /isn't/);
 });
