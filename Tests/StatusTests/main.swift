@@ -23,8 +23,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
- 4.0.0     2026-12-22   joshua    firstPassWorks.
-                        claude
+ 4.0.0     2026-12-22   joshua    firstPassWorks; other admins only warn when
+                        claude    they are not going to be removed.
  4.0.0     2026-12-14   joshua    New file.
                         claude
 ===============================================================================
@@ -132,7 +132,14 @@ expect(verdict(report(["externalChange": iso(days: -1)])) == .needsIT, "changed 
 expect(verdict(report(["escrow": "error"])) == .needsIT, "unusable escrow certificates: needs IT")
 expect(verdict(report(["escrowCertificatesExpire": iso(days: -2)])) == .needsIT, "expired escrow certificate: needs IT")
 expect(verdict(report(["escrowCertificatesExpire": iso(days: -2.0 / 24)])) == .needsIT, "certificate expired 2 hours ago: needs IT, not \"expires in 0 days\"")
-expect(verdict(report(["unapprovedAdmins": ["eve"]])) == .needsIT, "admins not in ApprovedAdmins: needs IT")
+for policy in ["auto", "enforce"] {
+    expect(verdict(report(["unapprovedAdmins": ["eve"], "adminGroupPolicy": policy])) == .needsIT, "\(policy): admins about to be removed: needs IT")
+}
+let listed = report(["unapprovedAdmins": ["eve"]])
+expect(verdict(listed) == .protected && StatusChecks.checks(listed).contains { $0.kind == .warn && $0.text.contains("eve") },
+       "report (the default): other admins are a warning, not a problem")
+let elevated = report(["unapprovedAdmins": ["eve"], "adminGroupPolicy": "auto", "elevationTool": "SAP Privileges"])
+expect(verdict(elevated) == .protected, "auto with an elevation tool: other admins are a warning")
 expect(verdict(report(["passwordIsFirstPass": true])) == .needsIT, "still on FirstPass: needs IT")
 
 // 6. Warnings and unknowns alone don't alarm the user.

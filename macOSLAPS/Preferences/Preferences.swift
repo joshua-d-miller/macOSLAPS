@@ -24,8 +24,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
- 4.0.0     2026-12-22   joshua    PassphraseWords.
-                        claude
+ 4.0.0     2026-12-22   joshua    PassphraseWords; AdminGroupPolicy is report
+                        claude    unless set.
  4.0.0     2026-11-30   joshua    Escrow.recipientConfig().
                         claude
  4.0.0     2026-11-22   joshua    AllowRead and AllowNewPassword (default
@@ -81,7 +81,7 @@ var defaultpreferences : [ String : Any ] = [
     "EscrowConfirmations"    :       2,
     "EscrowCertificates"     :       [Any](),
     "ApprovedAdmins"         :       [String](),
-    "AdminGroupPolicy"       :       "auto",
+    "AdminGroupPolicy"       :       "report",
     "RetrievalMode"          :       "escrow",
     "RevealGracePeriod"      :       4,
     "RevealAction"           :       "rotateAndLogout",

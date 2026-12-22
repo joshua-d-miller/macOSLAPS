@@ -241,13 +241,13 @@
     },
     "AdminGroupPolicy": {
       "title": "Admin group policy",
-      "description": "auto: remove unapproved admins unless an elevation tool is installed (then report only). report: only list them. enforce: remove them even with an elevation tool.",
+      "description": "report: only list unapproved admins. auto: remove them, unless an elevation tool is installed (then report only). enforce: remove them even with an elevation tool.",
       "property_order": 110,
       "type": "string",
-      "default": "auto",
+      "default": "report",
       "enum": [
-        "auto",
         "report",
+        "auto",
         "enforce"
       ]
     },

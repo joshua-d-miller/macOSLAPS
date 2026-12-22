@@ -25,7 +25,8 @@
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
  4.0.0     2026-12-22   joshua    Passphrases, FirstPass tested by -status
-                        claude    -v, who collected the reveal code.
+                        claude    -v, who collected the reveal code;
+                                  AdminGroupPolicy report by default.
  4.0.0     2026-12-14   joshua    deadline.plist (the menu bar) only in
                         claude    device mode; -status -v keeps its marks
                                   now that the app shares its checks;
@@ -178,7 +179,7 @@ TOKEN=$(sysadminctl -secureTokenStatus "$ACCT" 2>&1)
 echo "$TOKEN"
 if echo "$TOKEN" | grep -q ENABLED; then HAS_TOKEN=1; else HAS_TOKEN=0; fi
 defaults write "$DOMAIN" LocalAdminAccount -string "$ACCT"
-# The runner's own admins (e.g. runner) stay admin: AdminGroupPolicy auto removes the rest.
+# The runner's own admins (e.g. runner) stay admin when a test sets AdminGroupPolicy auto.
 read -r -a RUNNER_ADMINS <<< "$(dscl . -read /Groups/admin GroupMembership | cut -d: -f2)"
 defaults write "$DOMAIN" ApprovedAdmins -array "${RUNNER_ADMINS[@]}"
 echo "Approved for CI: ${RUNNER_ADMINS[*]}"
@@ -1013,9 +1014,9 @@ echo "::endgroup::"
 ### -------------------------- ###
 ### | Admin group protection | ###
 ### -------------------------- ###
-### Only the managed admin, root and ApprovedAdmins may stay admin. auto    ###
-### removes the rest unless an elevation tool is installed; nothing is      ###
-### removed without a verified password for the managed admin.              ###
+### Other admins are only listed by default. auto removes them unless an    ###
+### elevation tool is installed; nothing is removed without a verified      ###
+### password for the managed admin.                                         ###
 echo "::group::Admin group protection"
 EXTRA=lapsextra
 sysadminctl -addUser "$EXTRA" -fullName "LAPS Extra" -password 'Extra-Pass-1357' -admin >/dev/null 2>&1
@@ -1027,10 +1028,10 @@ case "$MDMLIST" in
 esac
 [ "$(jget "$("$LAPS" -status)" localAdminIsMDMAccount)" = "False" ] && pass "the managed admin is not reported as MDM-created" || fail "localAdminIsMDMAccount: $("$LAPS" -status)"
 is_admin "$EXTRA" || fail "could not create the extra admin"
-# report: listed, not removed
-defaults write "$DOMAIN" AdminGroupPolicy -string report
+# Not set: report, so listed and not removed
+defaults delete "$DOMAIN" AdminGroupPolicy >/dev/null 2>&1
 "$LAPS" >/dev/null 2>&1
-is_admin "$EXTRA" && pass "report: unapproved admin kept" || fail "report removed an admin"
+is_admin "$EXTRA" && pass "report is the default: unapproved admin kept" || fail "report removed an admin"
 "$LAPS" -status | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["unapprovedAdmins"]==["lapsextra"] and d["adminGroupPolicy"]=="report", d' \
     && pass "-status lists the unapproved admin" || fail "-status unapprovedAdmins: $("$LAPS" -status)"
 # Elevation tools count only when properly signed: not an empty folder, and not

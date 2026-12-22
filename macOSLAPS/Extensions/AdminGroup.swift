@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-11-11
- Updated:   2026-11-17
+ Updated:   2026-12-22
 
  Purpose:
      Admin group protection. Anyone who knows the managed admin's password
@@ -15,9 +15,10 @@
      may stay admin.
 
  Settings:
-     AdminGroupPolicy  auto (default): remove unapproved admins, unless an
-                       elevation tool is installed, then report only
-                       report: only list them in -status and the log
+     AdminGroupPolicy  report (default): only list unapproved admins in
+                       -status and the log
+                       auto: remove them, unless an elevation tool is
+                       installed, then report only
                        enforce: remove them even with an elevation tool
      ApprovedAdmins    short names, or group:<name> for a group's members
 ===============================================================================
@@ -25,6 +26,9 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-22   joshua    report is the default (was auto): nobody
+                        claude    is removed, after an upgrade from 3.x or
+                                  otherwise, until the profile asks for it.
  4.0.0     2026-11-17   joshua    Elevation tools count only when signed (SAP
                         claude    Privileges and Jamf Connect by their team),
                                   so an empty folder can't switch auto to
@@ -46,14 +50,14 @@ import Security
 // ------------ //
 // AdminGroupPolicy and ApprovedAdmins, from the MDM profile.                //
 enum AdminGroup {
-    /// auto (default) | report | enforce.
+    /// report (default) | auto | enforce.
     static var policy : String {
-        let raw = (GetPreference(preference_key: "AdminGroupPolicy") as? String ?? "auto").lowercased()
+        let raw = (GetPreference(preference_key: "AdminGroupPolicy") as? String ?? "report").lowercased()
         switch raw {
         case "auto", "report", "enforce": return raw
         default:
-            laps_log.print("Unknown AdminGroupPolicy \"\(raw)\"; using auto.", .warn)
-            return "auto"
+            laps_log.print("Unknown AdminGroupPolicy \"\(raw)\"; using report.", .warn)
+            return "report"
         }
     }
 

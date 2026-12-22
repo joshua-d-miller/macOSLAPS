@@ -100,13 +100,22 @@ const convert = xml => b.convert(schema, b.fromPlist(parse(b.plistText(xml)).chi
 const plist = body => `<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict>${body}</dict></plist>`;
 const LEGACY = "edu.psu.macoslaps";
 
+test("other admins are removed only when asked", () => {
+  assert.equal(schema.properties.AdminGroupPolicy.default, "report");
+  assert.equal(b.fromAnswers(answers({ admins: "alice" })).AdminGroupPolicy, undefined);
+  assert.equal(b.fromAnswers(answers({ enforce: "on" })).AdminGroupPolicy, "auto");
+  const { state } = convert(plist(`<key>AdminGroupPolicy</key><string>enforce</string>`));
+  assert.ok(state.answers.enforce);
+  assert.equal(b.settings(state).AdminGroupPolicy, "enforce");
+});
+
 test("the 3.x example converts, and keeps 3.x's choice of Method to the Mac", () => {
   const { state, notes } = convert(require("node:fs").readFileSync(require("node:path").join(__dirname, "../../PLIST Example/edu.psu.macoslaps.plist"), "utf8"));
   const s = b.settings(state);
   assert.deepEqual([s.DaysTillExpiration, s.LocalAdminAccount, s.PasswordLength, s.RemovePassChars, s.Method], [30, "admin", 14, "{}[]|", "auto"]);
   assert.equal(b.problem(state.answers, s), "");
   assert.match(notes.join("\n"), /Method/);
-  assert.match(notes.join("\n"), /removes every admin/);
+  assert.ok(!("AdminGroupPolicy" in s) && !state.answers.enforce, "converting never turns admin removal on");
 });
 
 test("a 3.x profile's values are read the way macOSLAPS reads them", () => {
@@ -135,7 +144,8 @@ test("Jamf Pro's wrapping is unwrapped, and the new domain wins", () => {
     <key>PayloadContent</key><dict>${forced("com.joshua-d-miller.macoslaps", 7)}${forced(LEGACY, 90)}</dict></dict></array>`));
   assert.equal(b.settings(state).DaysTillExpiration, 7);
   assert.equal(state.answers.admins, "alice");
-  assert.doesNotMatch(notes.join("\n"), /removes every admin/);
+  // Written for an earlier 4.0 prerelease, which removed the others by default.
+  assert.match(notes.join("\n"), /only lists other admins/);
 });
 
 test("escrow certificates survive, as PEM or base64, and set the answer", () => {

@@ -23,6 +23,17 @@ The [`integrations/`](https://github.com/joshua-d-miller/macOSLAPS/tree/main/int
 
 `jamf/` also has James Smith's extension attributes in the 3.x format (password only, expiration only, or both), and `generic/` has Henri Kovanen's password scripts for any MDM. Henri's [`install/`](https://github.com/joshua-d-miller/macOSLAPS/tree/main/integrations/install) script installs macOSLAPS from your MDM. They used to be in the `jamf Extension Attributes/` and `MDM Scripts/` folders.
 
+### When a Jamf Pro attribute can't get the password
+
+Jamf Pro stores whatever an extension attribute prints over the last value, and admins report that printing nothing stores a blank. So the Jamf scripts try three times, then print an error instead:
+
+| Attribute | Error looks like | Smart group criterion |
+|---|---|---|
+| Escrow | `{"v":1,"status":"error",…}`, or `"status":"no-password"` before the first rotation | like `"status":"` |
+| Password, Expiration, both | `\| Error: … \|` | like `Error:` |
+
+Apart from `no-password`, the password is still on the Mac: fix the cause (`sudo macOSLAPS -status -v`), and the next inventory stores it again. **An error does replace the last password in Jamf Pro,** so watch that smart group.
+
 !!! tip "Replace scripts from 3.x"
     Earlier scripts read the old keychain item or the old path, and mishandled passwords containing a backslash. Use this release's.
 
@@ -49,7 +60,7 @@ Two more payloads help (a `.mobileconfig` from the profile builder includes them
 | `migration` | `required` | The 3.x password couldn't be migrated; see [Upgrading](upgrading.md#if-the-migration-cant-finish) |
 | `externalChange` | set | Something else changed the password; rotation is stopped |
 | `lastResult` | `failed` | The last run failed; `lastMessage` says why |
-| `unapprovedAdmins` | not empty | Admins that aren't approved (with `AdminGroupPolicy report`, or before they're removed) |
+| `unapprovedAdmins` | not empty | Admins that aren't approved (only listed, unless `AdminGroupPolicy` is `auto` or `enforce`) |
 | `passwordIsFirstPass` | `true` | The account still has the shared `FirstPass` password |
 | `revealLocked` | `true` | Device mode: reveals wait after too many wrong codes (until `revealRetryAt`) |
 | `escrowCertificatesExpire` | soon | An escrow certificate needs replacing |

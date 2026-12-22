@@ -246,9 +246,14 @@ enum StatusChecks {
             line(true, "Only approved accounts are admins (AdminGroupPolicy \(report.adminGroupPolicy))")
         } else {
             let enforced = report.adminGroupPolicy == "enforce" || (report.adminGroupPolicy == "auto" && report.elevationTool == nil)
-            line(false, "Admins not in ApprovedAdmins: \(report.unapprovedAdmins.joined(separator: ", "))",
-                 enforced ? "They are removed on the next run. Add them to ApprovedAdmins to keep them."
-                          : "Not removed (\(report.elevationTool.map { "\($0) is installed" } ?? "AdminGroupPolicy report")). Add them to ApprovedAdmins, or remove them.")
+            let text = "Admins not in ApprovedAdmins: \(report.unapprovedAdmins.joined(separator: ", "))"
+            if enforced {
+                line(false, text, "They are removed on the next run. Add them to ApprovedAdmins to keep them.")
+            } else if report.adminGroupPolicy == "report" {
+                warn("\(text). Not removed (AdminGroupPolicy report). To have macOSLAPS remove them, set AdminGroupPolicy to auto.")
+            } else {
+                warn("\(text). Not removed (\(report.elevationTool ?? "an elevation tool") is installed).")
+            }
         }
         if let demoted = report.demotedAdmins?.suffix(3), !demoted.isEmpty {
             info("Recently removed from the admin group: \(demoted.joined(separator: "; "))")

@@ -81,7 +81,7 @@
 		<string>group:helpdesk</string>  <!-- short names, or group:<name> -->
 	</array>
 	<key>AdminGroupPolicy</key>
-	<string>auto</string>             <!-- auto, report or enforce -->
+	<string>report</string>           <!-- report (only list others), auto or enforce (remove them) -->
 
 	<!-- Device mode: the MDM gets a reveal code; the password is revealed on the Mac -->
 	<key>RetrievalMode</key>

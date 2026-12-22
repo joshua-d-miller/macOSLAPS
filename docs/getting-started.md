@@ -22,13 +22,13 @@ Settings go in a configuration profile for the preference domain **`com.joshua-d
 <string>ladmin</string>
 <key>ApprovedAdmins</key>
 <array>
-    <string>group:helpdesk</string>  <!-- anyone else who should stay admin -->
+    <string>group:helpdesk</string>  <!-- anyone else who should be an admin -->
 </array>
 ```
 
-!!! danger "Check `Method` and `ApprovedAdmins` before you deploy"
+!!! warning "Check `Method` before you deploy"
     - `Method` defaults to **`auto`**: `AD` on a Mac bound to Active Directory, `Local` on one that isn't. Set it explicitly if your bound Macs should use `Local`.
-    - **Admin group protection is on by default.** On its first run macOSLAPS removes every admin except the managed account, `root`, the accounts in `ApprovedAdmins` and the admin your MDM created during enrollment. If your users are admins on purpose, add them, or set `AdminGroupPolicy` to `report`. Read [Admin group protection](admin-group.md).
+    - **Other admins are only listed,** in `-status` and the log. To have macOSLAPS remove every admin that isn't in `ApprovedAdmins`, set `AdminGroupPolicy` to `auto`. Read [Admin group protection](admin-group.md) first.
 
 Tools for building the profile:
 

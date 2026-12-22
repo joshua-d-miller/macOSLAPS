@@ -40,7 +40,8 @@ Answer a few questions for a working setup, or start from the profile you use wi
 <input id="pb-q-account" name="account" type="text" value="admin" autocomplete="off" autocapitalize="off" spellcheck="false">
 <label for="pb-q-admins">Other accounts that should stay admins, one per line</label>
 <textarea id="pb-q-admins" name="admins" rows="3" spellcheck="false" placeholder="group:helpdesk" aria-describedby="pb-q-admins-about"></textarea>
-<p id="pb-q-admins-about" class="pb-hint"><strong>macOSLAPS removes every other admin on its first run,</strong> except <code>root</code> and the admin your MDM created at enrollment. Use short names, or <code>group:name</code> for a group's members. If your users are admins on purpose, add the setting “Admin group policy” below and choose <code>report</code>.</p>
+<p id="pb-q-admins-about" class="pb-hint">Use short names, or <code>group:name</code> for a group's members. macOSLAPS lists any other admin in <code>-status</code> and its log.</p>
+<label><input type="checkbox" name="enforce"> <span><strong>Remove every other admin,</strong> except <code>root</code> and the admin your MDM created at enrollment. Leave this off until <code>-status</code> lists only accounts you want removed.</span></label>
 </fieldset>
 </div>
 <h2 id="settings">Settings in your profile</h2>

@@ -58,7 +58,7 @@ The same list is in the repository as a [Jamf Pro custom schema and an iMazing P
 | Key | Type | Default | Values | What it does |
 |---|---|---|---|---|
 | `ApprovedAdmins` | array of string | (empty) |  | Accounts allowed to stay in the admin group besides the managed admin and root: short names, or group:<name> for a group's members. |
-| `AdminGroupPolicy` | string | `auto` | `auto`, `report`, `enforce` | auto: remove unapproved admins unless an elevation tool is installed (then report only). report: only list them. enforce: remove them even with an elevation tool. |
+| `AdminGroupPolicy` | string | `report` | `report`, `auto`, `enforce` | report: only list unapproved admins. auto: remove them, unless an elevation tool is installed (then report only). enforce: remove them even with an elevation tool. |
 | `AllowMDMManagedAccount` | boolean | `true` |  | If LocalAdminAccount was created by your MDM during Automated Device Enrollment (PreStage admin, Intune ADE admin, Auto Admin), true manages it with a warning (the MDM can change its password too); false refuses. |
 
 ## Active Directory

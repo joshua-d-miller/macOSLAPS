@@ -87,6 +87,8 @@ jobs:
             case "$f" in *.zsh) ;; *) head -1 "$f" | grep -q '^#!/bin/zsh' || continue ;; esac
             zsh -n "$f" || { echo "::error file=$f::zsh syntax"; exit 1; }
           done
+      - name: Jamf extension attributes report errors, never nothing
+        run: bash .github/scripts/jamf-ea-test.sh
       - name: Header and comment style
         run: bash .github/scripts/check-style.sh
       - name: Every setting is in the profile manifests and the example

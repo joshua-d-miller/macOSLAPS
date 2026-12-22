@@ -6,7 +6,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-11-11
- Updated:   2026-11-12
+ Updated:   2026-12-22
 
  Purpose:
      Upgrade from macOSLAPS 3.0.4 (781), the last 3.x release: install it,
@@ -25,6 +25,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-22   joshua    The upgrade removes no admins.
+                        claude
  4.0.0     2026-11-12   joshua    New file. Also checks the old log is kept
                         claude    as macOSLAPS-3x.log.
 ===============================================================================
@@ -79,10 +81,8 @@ echo "3.0.4 reports: $("$LAPS" -version 2>&1)"
 codesign -dv "$LAPS" 2>&1 | grep -E "^Identifier|^TeamIdentifier|^Authority=Developer"
 sysadminctl -addUser "$ACCT" -fullName "LAPS 3x" -password "$FIRST" -admin 2>&1
 defaults write "$DOMAIN" LocalAdminAccount -string "$ACCT"
-# The runner's own admins (e.g. runner) stay admin: AdminGroupPolicy auto removes the rest.
-read -r -a RUNNER_ADMINS <<< "$(dscl . -read /Groups/admin GroupMembership | cut -d: -f2)"
-defaults write "$DOMAIN" ApprovedAdmins -array "${RUNNER_ADMINS[@]}"
-echo "Approved for CI: ${RUNNER_ADMINS[*]}"
+# As a 3.x profile would be: no ApprovedAdmins or AdminGroupPolicy.
+ADMINS_BEFORE=$(dscl . -read /Groups/admin GroupMembership)
 defaults write "$DOMAIN" Method -string Local
 defaults write "$DOMAIN" FirstPass -string "$FIRST"
 defaults write "$DOMAIN" PasswordLength -int 16
@@ -138,6 +138,7 @@ OLDLOG="/Library/Application Support/macOSLAPS/Logs/macOSLAPS-3x.log"
 NEW_PW=$(escrow_pw)
 [ -n "$NEW_PW" ] && [ "$NEW_PW" != "$OLD_PW" ] && dscl . -authonly "$ACCT" "$NEW_PW" >/dev/null 2>&1 && pass "new password works" || fail "new password after upgrade"
 dscl . -authonly "$ACCT" "$OLD_PW" >/dev/null 2>&1 && fail "3.0.4's password still works" || pass "3.0.4's password invalidated"
+[ "$(dscl . -read /Groups/admin GroupMembership)" = "$ADMINS_BEFORE" ] && pass "no admin was removed by the upgrade" || fail "admins before: $ADMINS_BEFORE, after: $(dscl . -read /Groups/admin GroupMembership)"
 echo "::endgroup::"
 
 echo "----"

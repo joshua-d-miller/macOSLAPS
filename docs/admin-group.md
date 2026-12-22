@@ -1,16 +1,16 @@
 # Admin group protection
 
-Anyone who knows the managed admin's password can make their own account an admin in Users & Groups. macOSLAPS can't stop that as it happens, but it catches it on its next run (every 90 minutes): only the managed admin, `root` and the accounts you approve may stay in the `admin` group.
+Anyone who knows the managed admin's password can make their own account an admin in Users & Groups. macOSLAPS can't stop that as it happens, but it catches it on its next run (every 90 minutes): it lists every admin you haven't approved and, if you turn that on, removes them.
 
-!!! danger "On by default"
-    On its first run, macOSLAPS 4.0 removes every account from the local `admin` group except:
+!!! danger "Removing admins is off until you turn it on"
+    By default macOSLAPS only lists unapproved admins. With `AdminGroupPolicy` set to `auto` or `enforce`, its next run removes every account from the local `admin` group except:
 
     - the managed admin (`LocalAdminAccount`);
     - `root`;
     - the accounts and groups in `ApprovedAdmins`;
     - the admin your MDM created during Automated Device Enrollment ([below](#mdm-created-admins)).
 
-    **If your users are admins on purpose, or another tool uses an admin account,** set `ApprovedAdmins` or `AdminGroupPolicy report` in your profile **before** installing.
+    **If your users are admins on purpose, or another tool uses an admin account,** list them in `ApprovedAdmins` **before** you turn it on. Prereleases before this one removed admins by default; if you relied on that, set `AdminGroupPolicy auto`.
 
 ## Settings
 
@@ -18,8 +18,8 @@ Anyone who knows the managed admin's password can make their own account an admi
 :   An array of short names, or `group:<name>` to approve the members of a group (`group:helpdesk`).
 
 `AdminGroupPolicy`
-:   - `auto` (default): remove unapproved admins, unless an elevation tool is installed. Then it only reports, because users become admin on purpose. It recognizes SAP Privileges, Jamf Connect, Admin By Request and Make Me Admin.
-    - `report`: only list unapproved admins, in `-status` (`unapprovedAdmins`) and the log.
+:   - `report` (default): only list unapproved admins, in `-status` (`unapprovedAdmins`) and the log.
+    - `auto`: remove them, unless an elevation tool is installed. Then it only reports, because users become admin on purpose. It recognizes SAP Privileges, Jamf Connect, Admin By Request and Make Me Admin.
     - `enforce`: remove them even with an elevation tool installed.
 
 ## Safety rails
@@ -32,7 +32,7 @@ Whatever the setting:
 - On an MDM-enrolled Mac, if the list of MDM-created admins can't be read, it removes nobody on that run and says why in `-status`.
 - Every removal is logged and listed in `-status` (`demotedAdmins`).
 
-**Check before deploying:** `sudo macOSLAPS -status -v` lists the admins that would be removed under "Admins not in ApprovedAdmins".
+**Check before turning it on:** `sudo macOSLAPS -status -v` lists the admins that would be removed under "Admins not in ApprovedAdmins".
 
 ## MDM-created admins
 

@@ -31,6 +31,7 @@
     if (a.mode === "device") { s.RetrievalMode = "device"; s.RevealGracePeriod = 4; }
     if (a.mdm === "jamf" && a.mode !== "ad") s.InventoryHook = "jamf";
     if (lines(a.admins).length) s.ApprovedAdmins = lines(a.admins);
+    if (a.enforce) s.AdminGroupPolicy = "auto";
     return s;
   }
 
@@ -150,8 +151,8 @@
       imported.Method = "auto";
       if (!found[DOMAIN]) notes.push("Your profile doesn't set Method. 3.x used Active Directory then; 4.0 uses it only on Macs bound to it, and stores the password for your MDM on the others. Check that Method below is what you want.");
     }
-    if (!imported.ApprovedAdmins?.length && !("AdminGroupPolicy" in imported))
-      notes.push("New in 4.0: on its first run macOSLAPS removes every admin you haven't listed. Fill in “Other accounts that should stay admins” before you deploy.");
+    if (imported.ApprovedAdmins?.length && !("AdminGroupPolicy" in imported))
+      notes.push("Your profile lists approved admins but doesn't set AdminGroupPolicy. macOSLAPS now only lists other admins then. Tick “Remove every other admin” if you want them removed.");
     if (unread.length) notes.push(`Not copied, because the value isn't valid (macOSLAPS uses its default): ${unread.join(", ")}.`);
     if (unknown.length) notes.push(`Not macOSLAPS settings, so not copied: ${unknown.join(", ")}.`);
     if (others.length) notes.push(`Other payloads in the file, not copied: ${others.join(", ")}.`);
@@ -162,6 +163,7 @@
       account: imported.LocalAdminAccount || "admin",
       admins: (imported.ApprovedAdmins || []).join("\n"),
       certs: (imported.EscrowCertificates || []).join("\n"),
+      enforce: ["auto", "enforce"].includes(imported.AdminGroupPolicy),
     });
     const answered = fromAnswers(state.answers);
     for (const [key, value] of Object.entries(imported))
@@ -257,7 +259,7 @@ ${plist({
     const props = schema.properties;
     const read = () => {
       const f = new FormData(form);
-      return Object.fromEntries(["mdm", "mode", "account", "admins", "certs"].map(k => [k, f.get(k)]));
+      return Object.fromEntries(["mdm", "mode", "account", "admins", "certs", "enforce"].map(k => [k, f.get(k)]));
     };
     const state = newState(read());
 
@@ -270,6 +272,7 @@ ${plist({
         const { state: next, notes } = convert(schema, fromPlist(root), read());
         Object.assign(state, next);
         for (const name of ["mode", "account", "admins", "certs"]) form.elements[name].value = state.answers[name];
+        form.elements.enforce.checked = state.answers.enforce;
         showAll();
         list.replaceChildren(...[`Opened ${file.name}. Your settings are filled in below.`, ...notes].map(n => el("li", {}, n)));
       } catch (e) { list.replaceChildren(el("li", {}, e.message)); }
