@@ -149,7 +149,7 @@
       if (NOT_OFFERED.includes(key)) { notes.push(`${key} was left out, so the password isn't in the new file. See “The account's current password” below.`); continue; }
       const v = coerce(p, value);
       if (v === undefined) unread.push(key); else imported[key] = v;
-      if (Array.isArray(value) && v.length < value.length) notes.push(`${key}: ${value.length - v.length} of ${value.length} entries can't be used, so they weren't copied.`);
+      if (Array.isArray(value) && Array.isArray(v) && v.length < value.length) notes.push(`${key}: ${value.length - v.length} of ${value.length} entries can't be used, so they weren't copied.`);
     }
     if (!Object.keys(imported).length) throw new Error("There are no macOSLAPS settings in this file.");
     if (imported.EscrowCertificates) imported.EscrowCertificates = imported.EscrowCertificates.filter(Boolean).map(pem);

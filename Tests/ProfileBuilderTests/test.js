@@ -110,6 +110,12 @@ test("converting never drops encryption", () => {
   assert.match(b.problem(none.answers, b.settings(none)), /certificate/);
 });
 
+test("a list where one value belongs is reported, not a crash", () => {
+  const { state, notes } = convert(plist("<key>Method</key><array><string>Local</string></array><key>PasswordLength</key><integer>20</integer>"));
+  assert.equal(b.settings(state).PasswordLength, 20);
+  assert.match(notes.join("\n"), /Not copied.*Method/);
+});
+
 test("empty command arguments and a misspelled key in the new domain are kept", () => {
   const payload = (type, body) => `<dict><key>PayloadType</key><string>${type}</string>${body}</dict>`;
   const { state } = convert(plist(`<key>PayloadContent</key><array>
