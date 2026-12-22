@@ -1,0 +1,68 @@
+# Profile builder
+
+Answer a few questions for a working setup, then add or remove any setting. Everything happens in your browser: nothing you type is sent anywhere.
+
+<p id="pb-status" role="status">Loading the settings… (this page needs JavaScript)</p>
+
+<form id="pb-form" hidden>
+<div data-pb="questions">
+<fieldset>
+<legend>Which MDM do you use?</legend>
+<label><input type="radio" name="mdm" value="jamf" checked> Jamf Pro</label>
+<label><input type="radio" name="mdm" value="intune"> Microsoft Intune</label>
+<label><input type="radio" name="mdm" value="simplemdm"> SimpleMDM</label>
+<label><input type="radio" name="mdm" value="other"> Another MDM (Workspace ONE, Iru, Mosyle, Addigy, …)</label>
+</fieldset>
+<fieldset>
+<legend>How should IT get the password?</legend>
+<label><input type="radio" name="mode" value="plain" checked> <span><strong>From the MDM, in plain text.</strong> The simplest, like 3.x.</span></label>
+<label><input type="radio" name="mode" value="cms"> <span><strong>From the MDM, encrypted</strong> to your admins' certificates. The MDM never holds the plain password.</span></label>
+<label><input type="radio" name="mode" value="device"> <span><strong>On the Mac (device mode).</strong> The MDM holds a reveal code. A technician types it on the Mac to see the password, which changes a few hours later.</span></label>
+<label><input type="radio" name="mode" value="ad"> <span><strong>From Active Directory.</strong> The Mac must be bound to it.</span></label>
+<div data-pb="certs" hidden>
+<label for="pb-q-certs">Certificates (PEM, one or more)</label>
+<textarea id="pb-q-certs" name="certs" rows="8" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----" aria-describedby="pb-q-certs-about"></textarea>
+<p id="pb-q-certs-about" class="pb-hint">RSA certificates only, without their private keys. Your admins keep the keys to decrypt the password.</p>
+</div>
+</fieldset>
+<fieldset>
+<legend>Which accounts are admins?</legend>
+<label for="pb-q-account">Local admin account for macOSLAPS to manage (short name)</label>
+<input id="pb-q-account" name="account" type="text" value="admin" autocomplete="off" autocapitalize="off" spellcheck="false">
+<label for="pb-q-admins">Other accounts that should stay admins, one per line</label>
+<textarea id="pb-q-admins" name="admins" rows="3" spellcheck="false" placeholder="group:helpdesk" aria-describedby="pb-q-admins-about"></textarea>
+<p id="pb-q-admins-about" class="pb-hint"><strong>macOSLAPS removes every other admin on its first run,</strong> except <code>root</code> and the admin your MDM created at enrollment. Use short names, or <code>group:name</code> for a group's members. If your users are admins on purpose, add the setting “Admin group policy” below and choose <code>report</code>.</p>
+</fieldset>
+</div>
+<h2 id="settings">Settings in your profile</h2>
+<div data-pb="settings"></div>
+<p><label for="pb-add">Add a setting</label> <select id="pb-add" data-pb="add"></select></p>
+<p class="pb-hint">A setting you leave out uses its built-in default.</p>
+<h2 id="download">Download</h2>
+<p class="pb-row"><button type="button" class="md-button md-button--primary" data-pb="mobileconfig">Download .mobileconfig</button>
+<button type="button" class="md-button md-button--primary" data-pb="jamf">Download Jamf Pro schema</button></p>
+<p data-pb="error" class="pb-error" role="alert"></p>
+<h2 id="scripts">Scripts to add to your MDM</h2>
+<ul data-pb="scripts"></ul>
+<p data-pb="scripts-as"></p>
+</form>
+
+## Using the files
+
+Use **one** of them, not both:
+
+- **`macOSLAPS.mobileconfig`** works with any MDM that takes a custom configuration profile. It isn't signed.
+- **`macOSLAPS-jamf-schema.json`** is for Jamf Pro: Configuration Profiles → Application & Custom Settings → External Applications → Add, source **Custom Schema**, preference domain `com.joshua-d-miller.macoslaps`, then paste the file as the schema. The form should open with your choices as its defaults. Check them before you save.
+
+Deploy the profile **before** you install macOSLAPS, and try it on a test Mac first: `sudo macOSLAPS -showConfig` lists the settings in effect.
+
+!!! info "The account's current password isn't in the profile"
+    An account with a secureToken needs its current password once, for the first rotation. This page leaves out `FirstPass`, so a shared password never sits in a downloaded file. Run the first rotation from your MDM instead:
+
+    ```bash
+    printf '%s\n' "$current_password" | macOSLAPS -firstPass - -rotate
+    ```
+
+    See [secureToken and FileVault](secure-token.md).
+
+<script src="javascripts/profile-builder.js"></script>

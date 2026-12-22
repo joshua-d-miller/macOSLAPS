@@ -23,6 +23,7 @@ It also keeps the admin group to the accounts you approve, and works with any MD
 | | |
 |---|---|
 | [Get started](https://joshua-d-miller.com/macOSLAPS/getting-started/) | Set up macOSLAPS with your MDM |
+| [Profile builder](https://joshua-d-miller.com/macOSLAPS/profile-builder/) | Answer a few questions, download your configuration profile |
 | [Upgrading from 3.x](https://joshua-d-miller.com/macOSLAPS/upgrading/) | The new identity, the keychain migration and what to watch for. **Read this before upgrading.** |
 | [Getting the password](https://joshua-d-miller.com/macOSLAPS/retrieval/) | Escrow, encrypted escrow, device mode and Active Directory |
 | [Admin group protection](https://joshua-d-miller.com/macOSLAPS/admin-group/) | On by default in 4.0: who stays admin |

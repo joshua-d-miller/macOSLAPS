@@ -17,6 +17,7 @@ The [`integrations/`](https://github.com/joshua-d-miller/macOSLAPS/tree/main/int
 |---|---|---|
 | Jamf Pro | [`jamf/`](https://github.com/joshua-d-miller/macOSLAPS/tree/main/integrations/jamf) | Extension attributes (String, Script) |
 | Microsoft Intune | [`intune/`](https://github.com/joshua-d-miller/macOSLAPS/tree/main/integrations/intune) | Custom attributes for macOS |
+| SimpleMDM (not tested yet) | [`generic/`](https://github.com/joshua-d-miller/macOSLAPS/tree/main/integrations/generic) | A recurring script job with "Store script output in custom attribute" |
 | Workspace ONE | [`workspace-one/`](https://github.com/joshua-d-miller/macOSLAPS/tree/main/integrations/workspace-one) | Sensors |
 | Iru (Kandji), Mosyle, Addigy and others | [`generic/`](https://github.com/joshua-d-miller/macOSLAPS/tree/main/integrations/generic) | Whatever your MDM calls a custom inventory script |
 
@@ -27,9 +28,9 @@ The [`integrations/`](https://github.com/joshua-d-miller/macOSLAPS/tree/main/int
 
 ## Settings profile
 
-Deliver settings in a configuration profile for the preference domain `com.joshua-d-miller.macoslaps`:
+Deliver settings in a configuration profile for the preference domain `com.joshua-d-miller.macoslaps`. The [profile builder](profile-builder.md) makes one from a few questions, or use:
 
-- **Jamf Pro:** Configuration Profiles → Application & Custom Settings → Upload, preference domain `com.joshua-d-miller.macoslaps`, and paste the [custom schema](https://github.com/joshua-d-miller/macOSLAPS/blob/main/Profile%20Manifests/com.joshua-d-miller.macoslaps.json). Every setting then appears as a form with its default and allowed values.
+- **Jamf Pro:** Configuration Profiles → Application & Custom Settings → External Applications → Add, source Custom Schema, preference domain `com.joshua-d-miller.macoslaps`, and paste the [custom schema](https://github.com/joshua-d-miller/macOSLAPS/blob/main/Profile%20Manifests/com.joshua-d-miller.macoslaps.json). Every setting then appears as a form with its default and allowed values.
 - **iMazing Profile Editor** and other editors that read ProfileManifests: the [manifest](https://github.com/joshua-d-miller/macOSLAPS/blob/main/Profile%20Manifests/com.joshua-d-miller.macoslaps.plist).
 - **Any MDM** that uploads a plist: start from the [example](https://github.com/joshua-d-miller/macOSLAPS/blob/main/PLIST%20Example/com.joshua-d-miller.macoslaps.plist).
 

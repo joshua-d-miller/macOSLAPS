@@ -14,7 +14,7 @@ Log messages go to stderr for these commands, so only the result is captured.
 | `jamf/` | Jamf Pro extension attributes (String) |
 | `intune/` | Intune custom attributes for macOS |
 | `workspace-one/` | Workspace ONE sensors |
-| `generic/` | Anything else (Iru/Kandji, Mosyle, Addigy, ...) |
+| `generic/` | SimpleMDM (not tested yet: a recurring script job that stores its output in a custom attribute) and anything else (Iru/Kandji, Mosyle, Addigy, ...) |
 | `install/` | Installing, updating or removing macOSLAPS from any MDM |
 
 Also here, and still working with 3.x as well as 4.0:

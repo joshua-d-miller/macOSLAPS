@@ -17,6 +17,7 @@ nav = [
   { "Home" = "index.md" },
   { "Get started" = [
     "getting-started.md",
+    "profile-builder.md",
     "upgrading.md",
   ] },
   { "Getting the password" = [

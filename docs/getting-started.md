@@ -17,7 +17,7 @@ Settings go in a configuration profile for the preference domain **`com.joshua-d
 
 ```xml
 <key>Method</key>
-<string>Local</string>              <!-- the built-in default is AD -->
+<string>Local</string>              <!-- the default, auto, is AD on a bound Mac -->
 <key>LocalAdminAccount</key>
 <string>ladmin</string>
 <key>ApprovedAdmins</key>
@@ -32,6 +32,7 @@ Settings go in a configuration profile for the preference domain **`com.joshua-d
 
 Tools for building the profile:
 
+- **[Profile builder](profile-builder.md)**, on this site: answer a few questions and download a `.mobileconfig` or a Jamf Pro schema.
 - **Jamf Pro:** upload the [custom schema](https://github.com/joshua-d-miller/macOSLAPS/blob/main/Profile%20Manifests/com.joshua-d-miller.macoslaps.json) under Application & Custom Settings.
 - **iMazing Profile Editor** and other editors: the [ProfileManifests manifest](https://github.com/joshua-d-miller/macOSLAPS/blob/main/Profile%20Manifests/com.joshua-d-miller.macoslaps.plist).
 - **Anything else:** start from the [example plist](https://github.com/joshua-d-miller/macOSLAPS/blob/main/PLIST%20Example/com.joshua-d-miller.macoslaps.plist).

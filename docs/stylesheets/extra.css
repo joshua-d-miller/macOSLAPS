@@ -226,3 +226,78 @@ body {
 .md-footer-meta a {
   color: var(--site-text);
 }
+
+/* ---------- Profile builder (docs/profile-builder.md) ---------- */
+#pb-form fieldset,
+.pb-setting {
+  margin: 0 0 1rem;
+  padding: 0.8rem 1rem;
+  background: var(--site-surface);
+  border: 1px solid var(--site-border);
+  border-radius: var(--site-radius);
+}
+#pb-form legend,
+.pb-name {
+  font-weight: 650;
+}
+#pb-form fieldset label {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  margin: 0.4rem 0;
+}
+#pb-form input,
+#pb-form select,
+#pb-form textarea {
+  max-width: 100%;
+  padding: 0.3rem 0.5rem;
+  font: inherit;
+  color: var(--site-text);
+  background: var(--site-bg);
+  border: 1px solid var(--site-muted);
+  border-radius: 6px;
+}
+#pb-form textarea {
+  width: 100%;
+  font-family: var(--site-mono);
+  font-size: 0.7rem;
+}
+#pb-form [type="checkbox"] {
+  justify-self: start;
+}
+#pb-form [type="number"] {
+  width: 6rem;
+}
+.pb-setting {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.5rem 1rem;
+  align-items: start;
+}
+.pb-setting > :nth-child(n + 3) {
+  grid-column: 1 / -1;
+}
+.pb-setting > input[type="text"],
+.pb-setting > select {
+  justify-self: start;
+}
+.md-typeset .pb-setting .md-button {
+  padding: 0.1rem 0.6rem;
+}
+.pb-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+.md-typeset .pb-hint {
+  margin: 0;
+  color: var(--site-muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+.md-typeset .pb-error {
+  font-weight: 650;
+}
+#pb-form [hidden] {
+  display: none;
+}
