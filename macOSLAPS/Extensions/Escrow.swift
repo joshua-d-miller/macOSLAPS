@@ -31,9 +31,9 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
- 4.0.0     2026-12-22   joshua    -escrow logs who it handed the password or
-                        claude    reveal code to (never the value), once per
-                                  password and reader.
+ 4.0.0     2026-12-22   joshua    Device mode: -escrow logs which programs
+                        claude    it gave the reveal code to (never the
+                                  code), once per code and reader.
  4.0.0     2026-11-30   joshua    recipientConfig() / RecipientConfig (was
                         claude    certificateConfig()); the payload goes
                                   through SecretOutput.
@@ -269,9 +269,7 @@ enum Escrow {
             let output = try config.configured ? pem(envelope(json, recipients: config.recipients), label: "CMS")
                                                : String(decoding: json, as: UTF8.self)
             SecretOutput.write(output)
-            let what = Reveal.deviceMode ? "reveal code" : staged == nil ? "password" : "password and the staged next one"
-            HandOut.logOnce("The \(what) for \(Constants.local_admin) was handed out by -escrow (\(config.configured ? "encrypted" : "plain text"))",
-                            secret: [Reveal.deviceMode ? RunState.value("revealCodeSet") : created, staged?.created].map { $0 ?? "-" }.joined(separator: " "))
+            if Reveal.deviceMode { HandOut.log(codeSet: RunState.value("revealCodeSet") ?? "-") }
             if staged != nil { Staging.noteExported() } else { Staging.noteEscrowRan() }
             exit(0)
         } catch {
@@ -286,7 +284,7 @@ enum Escrow {
 // -------------------- //
 // | Who was given it | //
 // -------------------- //
-// The log line for a password or reveal code that left the Mac.             //
+// Device mode: the log line for a reveal code that was collected.           //
 enum HandOut {
     /// The programs that started macOSLAPS, nearest first, up to launchd:
     /// "/bin/zsh < /usr/local/jamf/bin/jamf".
@@ -304,19 +302,15 @@ enum HandOut {
         return chain.isEmpty ? "launchd" : chain.joined(separator: " < ")
     }
 
-    static func log(_ text: String, reader: String = reader) {
-        laps_log.print("\(text) to \(reader).", .info)
-    }
-
-    /// An MDM runs -escrow at every inventory: log each reader once per password.
-    /// `secret` tells one password from the next (its date, never the password).
-    static func logOnce(_ text: String, secret: String) {
+    /// An MDM runs -escrow at every inventory: log each reader once per code. `codeSet`
+    /// (the code's date) tells one code from the next.
+    static func log(codeSet: String) {
         let who = reader
-        let known = RunState.arrayValue("handedOut")   // [secret, reader, reader, …]
-        let readers = known.first == secret ? Array(known.dropFirst()) : []
+        let known = RunState.arrayValue("codeHandedOut")   // [codeSet, reader, reader, …]
+        let readers = known.first == codeSet ? Array(known.dropFirst()) : []
         guard !readers.contains(who) else { return }
-        log(text, reader: who)
-        RunState.set(["handedOut": [secret] + readers + [who]])
+        laps_log.print("The reveal code for \(Constants.local_admin) was handed out by -escrow to \(who).", .info)
+        RunState.set(["codeHandedOut": [codeSet] + readers + [who]])
     }
 }
 

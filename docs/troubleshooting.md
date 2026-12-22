@@ -12,7 +12,7 @@ Include both when you ask for help in #laps or open an issue. Neither prints a p
 ## Logs
 
 - **The log file:** `/Library/Logs/macOSLAPS.log` (a symlink to `/Library/Application Support/macOSLAPS/Logs/macOSLAPS.log`). It rotates at 5 MB and keeps four old copies. The 3.x log is kept as `macOSLAPS-3x.log`.
-- **Who got the password:** the log names the programs that `-escrow` or `-read` gave it to, such as `/bin/zsh < /usr/local/jamf/bin/jamf`. Your MDM runs `-escrow` at every inventory, so each reader is logged once per password; `-read` is logged every time. In device mode, every reveal is logged with the user and reason. The log never contains the password. In escrow mode, a line means the MDM collected the password, not that a person viewed it; only the MDM can know that.
+- **Who got the password (device mode):** the log records every reveal with the user and reason, and which programs collected the reveal code, such as `/bin/zsh < /usr/local/jamf/bin/jamf` (once per code, so inventories don't fill the log). It never contains the password or the code. In escrow mode the password is looked up in your MDM, so only the MDM can know who viewed it.
 - **The unified log:**
 
     ```bash

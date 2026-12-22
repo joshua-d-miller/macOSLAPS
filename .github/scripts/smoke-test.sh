@@ -24,8 +24,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
- 4.0.0     2026-12-22   joshua    Passphrases, the -escrow log line,
-                        claude    FirstPass tested by -status -v.
+ 4.0.0     2026-12-22   joshua    Passphrases, FirstPass tested by -status
+                        claude    -v, who collected the reveal code.
  4.0.0     2026-12-14   joshua    deadline.plist (the menu bar) only in
                         claude    device mode; -status -v keeps its marks
                                   now that the app shares its checks;
@@ -750,7 +750,7 @@ echo "::endgroup::"
 ### --------------------------- ###
 ### | Readable and passphrase | ###
 ### --------------------------- ###
-echo "::group::PasswordStyle readable and passphrase, -escrow in the log"
+echo "::group::PasswordStyle readable and passphrase"
 defaults write "$DOMAIN" PasswordStyle -string readable
 "$LAPS" -resetPassword >/dev/null 2>&1 || fail "readable rotation failed"
 RP=$(get_pw)
@@ -765,11 +765,6 @@ re='^([A-Z][a-z]{2,8}-){5}[0-9]{2}$'
 [[ "$PP" =~ $re ]] && pass "passphrase is five words and a number" || fail "passphrase format: length ${#PP}"
 dscl . -authonly "$ACCT" "$PP" >/dev/null 2>&1 && pass "passphrase authenticates" || fail "passphrase does not authenticate"
 defaults delete "$DOMAIN" PasswordStyle
-LOGF="/Library/Application Support/macOSLAPS/Logs/macOSLAPS.log"
-grep -q "The password for $ACCT was handed out by -escrow (plain text) to /.*bash" "$LOGF" && pass "-escrow logs who it handed the password to" || fail "no log line for -escrow: $(grep "handed out" "$LOGF" | tail -1)"
-LINES1=$(grep -c "handed out by -escrow" "$LOGF"); PP2=$(get_pw); LINES2=$(grep -c "handed out by -escrow" "$LOGF")
-[ "$PP2" = "$PP" ] && [ "$LINES1" -eq "$LINES2" ] && pass "the same reader and password are logged once" || fail "-escrow log lines went from $LINES1 to $LINES2"
-grep -qF "$PP" "$LOGF" && fail "the password is in the log" || pass "the password is never in the log"
 echo "::endgroup::"
 
 # ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
@@ -854,6 +849,11 @@ E=$("$LAPS" -escrow 2>/dev/null)
 CODE=$(jget "$E" revealCode)
 python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["mode"]=="device" and "password" not in d and "pending" not in d, d' "$E" \
     && [[ "$CODE" =~ ^[A-HJKMNP-Z2-9]{4}(-[A-HJKMNP-Z2-9]{4}){3}$ ]] && pass "-escrow prints a reveal code, no password" || fail "device-mode -escrow: $E"
+LOGF="/Library/Application Support/macOSLAPS/Logs/macOSLAPS.log"
+E=$("$LAPS" -escrow 2>/dev/null)
+[ "$(grep -c "The reveal code for $ACCT was handed out by -escrow to /.*bash" "$LOGF")" -eq 1 ] && pass "the log names who collected the reveal code, once" || fail "reveal code log lines: $(grep "handed out" "$LOGF")"
+grep -qF "$CODE" "$LOGF" && fail "the reveal code is in the log" || pass "the reveal code is never in the log"
+grep -q "password for .* handed out" "$LOGF" && fail "escrow mode logs collections" || pass "escrow mode logs no collections"
 "$LAPS" -getPassword >/dev/null 2>&1 && fail "-getPassword works in device mode" || pass "-getPassword refused in device mode"
 rev AAAA-BBBB-CCCC-DDDD "$LAPS" >/dev/null 2>&1 && fail "a wrong code revealed the password" || pass "wrong code refused"
 [ "$(jget "$("$LAPS" -status)" revealFailures)" = "1" ] && pass "-status counts the wrong code" || fail "revealFailures: $("$LAPS" -status)"

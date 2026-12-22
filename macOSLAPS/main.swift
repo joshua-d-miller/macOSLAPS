@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2017-06-13
- Updated:   2026-12-22
+ Updated:   2026-12-14
 
  Purpose:
      The macOSLAPS command. Reads the arguments, moves a password stored
@@ -21,8 +21,6 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
- 4.0.0     2026-12-22   joshua    -read logs when it handed out the
-                        claude    password.
  4.0.0     2026-12-15   joshua    Finishing an interrupted rotation waits for
                         claude    a clear answer from Open Directory before
                                   treating the account as unchanged.
@@ -339,7 +337,6 @@ func readForScripts() -> Never {
         exit(1)
     }
     SecretOutput.write(stored.password)
-    HandOut.log("The password for \(Constants.local_admin) was handed out by -read (plain text)")
     exit(0)
 }
 
