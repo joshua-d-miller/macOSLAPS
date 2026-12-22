@@ -874,6 +874,10 @@ R1=$(jget "$("$LAPS" -status)" rotatesAt); sleep 2
     && pass "the same code reveals again (to elevate again) without extending the deadline" || fail "second reveal with the same code"
 "$LAPS" -expireIn 0 >/dev/null 2>&1
 "$LAPS" >/dev/null 2>&1
+# The first collection of a new code is logged, a repeat by the same reader isn't.
+handed() { grep -c "The reveal code for $ACCT was handed out" "$LOGF"; }
+H0=$(handed); E=$("$LAPS" -escrow 2>/dev/null); H1=$(handed); E=$("$LAPS" -escrow 2>/dev/null); H2=$(handed)
+[ "$H1" -eq $((H0 + 1)) ] && [ "$H2" -eq "$H1" ] && pass "a new code is logged again, once" || fail "reveal code log lines after the rotation: $H0, $H1, $H2"
 CODE3=$(code_now); AFTER=$(reveal_pw "$CODE3")
 [ -n "$AFTER" ] && [ "$AFTER" != "$BEFORE" ] && dscl . -authonly "$ACCT" "$AFTER" >/dev/null 2>&1 && pass "passed deadline: the next run rotated" || fail "no rotation after the deadline"
 [ "$CODE3" != "$CODE" ] && ! rev "$CODE" "$LAPS" >/dev/null 2>&1 && pass "the rotation issued a new code; the old one no longer works" || fail "old code after the rotation"
