@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2017-07-07
- Updated:   2026-11-17
+ Updated:   2026-12-22
 
  Purpose:
      Password generation, depending only on Foundation so the unit tests
@@ -20,11 +20,16 @@
      Excluded characters and exclusion sets are always honored; separators
      are excluded automatically when grouping.
      Impossible policies throw instead of looping or ignoring rules.
+     Style passphrase: capitalized words, then a number of two digits (more
+     if PasswordRequirements asks), joined by the separator. PasswordLength
+     is a minimum: words are added until it is met.
 ===============================================================================
  CHANGELOG
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-22   joshua    Style passphrase: words and a number.
+                        claude
  4.0.0     2026-11-17   joshua    checkChosen for -newPassword.
                         claude
  4.0.0     2026-11-11   joshua    Rewritten: exact length, requirements always
@@ -69,8 +74,11 @@ struct PasswordPolicy {
     var requirements: [String : Int] = [:]
     var grouping: Int = 0
     var separator: String = "-"
-    /// "random" (printable ASCII) or "readable" (letters and digits without look-alikes).
+    /// "random" (printable ASCII), "readable" (letters and digits without look-alikes)
+    /// or "passphrase" (words and a number).
     var style: String = "random"
+    /// Style passphrase: the fewest words.
+    var words: Int = 5
 
     /// Characters that are easy to confuse when read aloud or typed: 0 O o 1 l I.
     static let lookAlikes : Set<Character> = ["0", "O", "o", "1", "l", "I"]
@@ -123,6 +131,7 @@ enum PasswordGenerationError: Error, CustomStringConvertible, Equatable {
     case requirementsExceedLength(required: Int, length: Int)
     case validationFailed(String)
     case chosenRejected(String)
+    case passphrase(String)
 
     var description: String {
         switch self {
@@ -138,6 +147,8 @@ enum PasswordGenerationError: Error, CustomStringConvertible, Equatable {
             return "Generated password failed validation: \(reason)."
         case .chosenRejected(let reason):
             return "The password given with -newPassword \(reason)."
+        case .passphrase(let reason):
+            return "PasswordStyle passphrase can't be used: \(reason)."
         }
     }
 }
@@ -156,6 +167,9 @@ enum PasswordGenerator {
     static func generate<R: RandomNumberGenerator>(policy: PasswordPolicy, using rng: inout R) throws -> String {
         guard policy.length >= 1 else { throw PasswordGenerationError.invalidLength(policy.length) }
         let alphabet = policy.alphabet
+        if policy.style.lowercased() == "passphrase" {
+            return try passphrase(policy: policy, alphabet: Set(alphabet), using: &rng)
+        }
         guard !alphabet.isEmpty else { throw PasswordGenerationError.emptyAlphabet }
 
         // Check everything before generating anything.
@@ -190,6 +204,32 @@ enum PasswordGenerator {
             }.joined(separator: policy.separator)
         }
         try validate(password, policy: policy)
+        return password
+    }
+
+    /// Fewer words than this left by the exclusions would make a passphrase too easy to guess.
+    static let fewestWords = 1000
+
+    /// Copper-Lantern-Orbit-Meadow-Tulip-82.
+    private static func passphrase<R: RandomNumberGenerator>(policy: PasswordPolicy, alphabet: Set<Character>,
+                                                             using rng: inout R) throws -> String {
+        let pool = passphraseWords.map(\.capitalized).filter { $0.allSatisfy(alphabet.contains) }
+        guard pool.count >= fewestWords else {
+            throw PasswordGenerationError.passphrase("RemovePassChars and ExclusionSets leave only \(pool.count) of \(passphraseWords.count) words")
+        }
+        let digits = alphabet.filter { PasswordCharacterClass.Number.contains($0) }.sorted()
+        guard !digits.isEmpty else {
+            throw PasswordGenerationError.passphrase("RemovePassChars and ExclusionSets remove every number")
+        }
+        let number = String((0..<max(2, policy.requiredCount(.Number))).map { _ in digits.randomElement(using: &rng)! })
+        var words : [String] = []
+        while words.count < policy.words || words.joined().count + number.count < policy.length {
+            words.append(pool.randomElement(using: &rng)!)
+        }
+        let password = (words + [number]).joined(separator: policy.separator)
+        for cls in PasswordCharacterClass.allCases where password.filter({ cls.contains($0) }).count < policy.requiredCount(cls) {
+            throw PasswordGenerationError.passphrase("PasswordRequirements asks for \(policy.requiredCount(cls)) \(cls.rawValue) characters, more than its words, number and separators have")
+        }
         return password
     }
 

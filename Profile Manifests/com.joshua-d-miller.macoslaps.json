@@ -61,7 +61,7 @@
     },
     "PasswordStyle": {
       "title": "Password style",
-      "description": "random, or readable (letters and digits without look-alikes, grouped by 4, for reading over the phone). passphrase falls back to readable for now.",
+      "description": "random; readable (letters and digits without look-alikes, grouped by 4, for reading over the phone); or passphrase (capitalized words and a number, like Copper-Lantern-Orbit-Meadow-Tulip-82, for typing by hand).",
       "property_order": 35,
       "type": "string",
       "default": "random",
@@ -71,9 +71,18 @@
         "passphrase"
       ]
     },
+    "PassphraseWords": {
+      "title": "Words in a passphrase",
+      "description": "PasswordStyle passphrase: how many words, 4 to 10. Each adds about 13 bits of randomness.",
+      "property_order": 37,
+      "type": "integer",
+      "default": 5,
+      "minimum": 4,
+      "maximum": 10
+    },
     "PasswordLength": {
       "title": "Password length",
-      "description": "Generated characters. Separators are extra.",
+      "description": "Generated characters. Separators are extra. With PasswordStyle passphrase it is a minimum: words are added until it is met.",
       "property_order": 40,
       "type": "integer",
       "default": 12,
@@ -89,7 +98,7 @@
     },
     "PasswordSeparator": {
       "title": "Group separator",
-      "description": "Character between groups.",
+      "description": "Character between groups, or between the words of a passphrase.",
       "property_order": 50,
       "type": "string",
       "default": "-"

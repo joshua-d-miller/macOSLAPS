@@ -12,6 +12,7 @@ Include both when you ask for help in #laps or open an issue. Neither prints a p
 ## Logs
 
 - **The log file:** `/Library/Logs/macOSLAPS.log` (a symlink to `/Library/Application Support/macOSLAPS/Logs/macOSLAPS.log`). It rotates at 5 MB and keeps four old copies. The 3.x log is kept as `macOSLAPS-3x.log`.
+- **Who got the password:** the log records every `-escrow` and `-read` that handed it out and, in device mode, every reveal with the user and reason. It never contains the password. In escrow mode, only your MDM can tell who then looked it up there.
 - **The unified log:**
 
     ```bash
@@ -30,7 +31,7 @@ Include both when you ask for help in #laps or open an issue. Neither prints a p
 :   Usually the same as above. If staged rotation is on, also try the `pending` password from `-escrow`.
 
 **The first rotation fails on a secureToken account**
-:   macOSLAPS needs the account's current password once. Set `FirstPass` or use `-firstPass -`. See [secureToken and FileVault](secure-token.md).
+:   macOSLAPS needs the account's current password once. Set `FirstPass` or use `-firstPass -`. `macOSLAPS -status -v` tests whether `FirstPass` is right without changing anything. See [secureToken and FileVault](secure-token.md).
 
 **Settings seem ignored**
 :   Check `-showConfig`. Make sure the profile's domain is `com.joshua-d-miller.macoslaps` (or the legacy `edu.psu.macoslaps`), and that `Method` is `Local` for MDM setups: the built-in default is `AD`.

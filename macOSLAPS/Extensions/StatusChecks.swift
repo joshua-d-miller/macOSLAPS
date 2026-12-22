@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-12-14
- Updated:   2026-12-14
+ Updated:   2026-12-22
 
  Purpose:
      What -status reports and what it means, without reading the Mac:
@@ -20,6 +20,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-22   joshua    firstPassWorks: -status -v tests FirstPass
+                        claude    before the first rotation.
  4.0.0     2026-12-14   joshua    New file: moved from Status.swift; the
                         claude    verdict (protected, setting up before the
                                   first run for up to 24 hours after
@@ -53,6 +55,9 @@ struct StatusReport: Codable {
     /// True when the account's password is still the FirstPass from the configuration,
     /// i.e. a known, shared password that local users can read from the profile.
     var passwordIsFirstPass: Bool?
+    /// -status -v only: whether FirstPass is the account's current password, tested before
+    /// the first rotation. Nil when it wasn't tested or Open Directory gave no answer.
+    var firstPassWorks: Bool?
     var lastRotation: String?
     var expires: String?
     var escrow: String
@@ -187,6 +192,14 @@ enum StatusChecks {
             line(report.passwordVerifies, "The stored password works for \(report.account)",
                  "The account and keychain disagree. Reset the account and run macOSLAPS -firstPass <password>.")
             info("Last rotation: \(report.lastRotation ?? "unknown")   Expires: \(report.expires ?? "unknown")")
+        }
+        if let works = report.firstPassWorks {
+            if works || report.secureToken != false {
+                line(works, "FirstPass is \(report.account)'s current password (needed for the first rotation)",
+                     "The first rotation will fail. Set FirstPass to the account's current password, or run macOSLAPS -rotate -currentPassword -.")
+            } else {
+                warn("FirstPass is not \(report.account)'s current password. The account has no secureToken, so the first rotation resets it instead.")
+            }
         }
         if report.passwordIsFirstPass == true {
             line(false, "\(report.account)'s password has been rotated away from FirstPass",

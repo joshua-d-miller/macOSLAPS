@@ -76,7 +76,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Compile and run password generator tests
         run: |
-          swiftc -O macOSLAPS/Extensions/PasswordPolicy.swift Tests/GeneratorTests/main.swift -o generator-tests
+          swiftc -O macOSLAPS/Extensions/PasswordPolicy.swift macOSLAPS/Extensions/PassphraseWords.swift Tests/GeneratorTests/main.swift -o generator-tests
           ./generator-tests
       - name: Lint the example settings, LaunchDaemon plists and install scripts
         run: |

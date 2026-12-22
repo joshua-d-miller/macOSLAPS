@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-11-10
- Updated:   2026-11-30
+ Updated:   2026-12-22
 
  Purpose:
      -escrow prints the current password for an MDM inventory attribute
@@ -31,6 +31,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-22   joshua    -escrow logs when it handed out the
+                        claude    password or reveal code (never the value).
  4.0.0     2026-11-30   joshua    recipientConfig() / RecipientConfig (was
                         claude    certificateConfig()); the payload goes
                                   through SecretOutput.
@@ -266,6 +268,9 @@ enum Escrow {
             let output = try config.configured ? pem(envelope(json, recipients: config.recipients), label: "CMS")
                                                : String(decoding: json, as: UTF8.self)
             SecretOutput.write(output)
+            // Who asked can't be known, but the log shows when it left the Mac.
+            let what = Reveal.deviceMode ? "reveal code" : staged == nil ? "password" : "password and the staged next one"
+            laps_log.print("The \(what) for \(Constants.local_admin) was handed out by -escrow (\(config.configured ? "encrypted" : "plain text")).", .info)
             if staged != nil { Staging.noteExported() } else { Staging.noteEscrowRan() }
             exit(0)
         } catch {

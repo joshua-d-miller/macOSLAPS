@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-11-09
- Updated:   2026-11-17
+ Updated:   2026-12-22
 
  Purpose:
      Unit tests for PasswordGenerator
@@ -14,6 +14,7 @@
 
  Usage:
      swiftc -O macOSLAPS/Extensions/PasswordPolicy.swift \
+         macOSLAPS/Extensions/PassphraseWords.swift \
          Tests/GeneratorTests/main.swift -o generator-tests
      ./generator-tests
 ===============================================================================
@@ -21,6 +22,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-22   joshua    PasswordStyle passphrase.
+                        claude
  4.0.0     2026-11-17   joshua    checkChosen (-newPassword).
                         claude
  4.0.0     2026-11-11   joshua    New file.
@@ -139,6 +142,63 @@ for _ in 0..<2000 {
 }
 expectThrows(PasswordPolicy(length: 12, requirements: ["Symbol": 1], style: "readable"),
              .requirementUnsatisfiable("Symbol"), "readable with a symbol requirement")
+
+// ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: //
+// -------------------- //
+// | Passphrase style | //
+// -------------------- //
+// Copper-Lantern-Orbit-Meadow-Tulip-82: words, then a number.               //
+expect(passphraseWords.count == 7772 && Set(passphraseWords).count == 7772, "word list: \(passphraseWords.count) words")
+expect(passphraseWords.allSatisfy { (3...9).contains($0.count) && $0.allSatisfy { ("a"..."z").contains($0) } },
+       "word list: only 3 to 9 lowercase letters")
+let known = Set(passphraseWords.map(\.capitalized))
+/// The words and the number of a passphrase, or nil if it isn't one.
+func parts(_ pw: String, _ separator: String = "-") -> (words: [String], number: String)? {
+    var p = pw.components(separatedBy: separator)
+    guard let number = p.popLast(), number.allSatisfy(\.isNumber), p.allSatisfy(known.contains) else { return nil }
+    return (p, number)
+}
+var seen = Set<String>()
+for _ in 0..<2000 {
+    guard let pw = generateOrFail(PasswordPolicy(length: 12, style: "passphrase"), "passphrase") else { break }
+    let p = parts(pw)
+    expect(p?.words.count == 5 && p?.number.count == 2, "passphrase: \(pw) is not five words and two digits")
+    seen.formUnion(p?.words ?? [])
+}
+// 10,000 draws from 7772 words leave about 28% unseen.
+expect(seen.count > 5_200, "passphrase: only \(seen.count) different words in 2000 passphrases")
+if let pw = generateOrFail(PasswordPolicy(length: 12, style: "passphrase", words: 7), "seven words") {
+    expect(parts(pw)?.words.count == 7, "PassphraseWords 7: \(pw)")
+}
+if let pw = generateOrFail(PasswordPolicy(length: 80, style: "passphrase"), "long passphrase") {
+    expect((parts(pw).map { $0.words.joined().count + $0.number.count } ?? 0) >= 80, "PasswordLength is a minimum: \(pw)")
+}
+for _ in 0..<500 {
+    guard let pw = generateOrFail(PasswordPolicy(length: 12, excludedCharacters: Set("lO0'"), separator: ".", style: "passphrase"),
+                                  "passphrase exclusions") else { break }
+    expect(parts(pw, ".") != nil && !pw.contains(where: { "lO0'".contains($0) }), "passphrase has an excluded character: \(pw)")
+}
+let everyKind = PasswordPolicy(length: 12, requirements: ["Uppercase": 5, "Lowercase": 4, "Number": 3, "Symbol": 5], style: "passphrase")
+if let pw = generateOrFail(everyKind, "passphrase requirements") {
+    expect(PasswordCharacterClass.allCases.allSatisfy { count(pw, $0) >= everyKind.requiredCount($0) }, "passphrase requirements: \(pw)")
+}
+func passphraseFails(_ policy: PasswordPolicy, _ name: String) {
+    do { let pw = try PasswordGenerator.generate(policy: policy); expect(false, "\(name): got \(pw)") } catch PasswordGenerationError.passphrase { checks += 1 } catch {
+        expect(false, "\(name): \(error)")
+    }
+}
+passphraseFails(PasswordPolicy(length: 12, requirements: ["Uppercase": 6], style: "passphrase"), "more capitals than words")
+passphraseFails(PasswordPolicy(length: 12, requirements: ["Symbol": 1], separator: "", style: "passphrase"), "a symbol without a separator")
+passphraseFails(PasswordPolicy(length: 12, excludedCharacters: Set("aeio"), style: "passphrase"), "too few words left")
+passphraseFails(PasswordPolicy(length: 12, exclusionSets: ["letters"], style: "passphrase"), "letters excluded")
+passphraseFails(PasswordPolicy(length: 12, exclusionSets: ["numbers"], style: "passphrase"), "numbers excluded")
+// Separators are extra, as with grouping: ExclusionSets symbols doesn't remove them.
+if let pw = generateOrFail(PasswordPolicy(length: 12, exclusionSets: ["symbols"], style: "passphrase"), "symbols excluded") {
+    expect(parts(pw) != nil, "passphrase with symbols excluded: \(pw)")
+}
+if let pw = generateOrFail(PasswordPolicy(length: 12, exclusionSets: ["symbols"], separator: "", style: "passphrase"), "no separator") {
+    expect(pw.allSatisfy { $0.isLetter || $0.isNumber }, "passphrase without a separator: \(pw)")
+}
 
 // ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: //
 // ----------------------------- //

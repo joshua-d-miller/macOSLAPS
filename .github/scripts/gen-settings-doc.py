@@ -6,7 +6,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-11-12
- Updated:   2026-11-22
+ Updated:   2026-12-22
 
  Purpose:
      Writes docs/settings.md, the settings reference on the docs site,
@@ -22,6 +22,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-22   joshua    PassphraseWords.
+                        claude
  4.0.0     2026-11-22   joshua    Section for AllowRead and AllowNewPassword.
                         claude
  4.0.0     2026-11-12   joshua    New file. Repository links point at main
@@ -48,8 +50,8 @@ SECTIONS = [
     ("Account and method", ["LocalAdminAccount", "Method",
                             "DaysTillExpiration", "FirstPass",
                             "RemoveKeychain"]),
-    ("Password", ["PasswordStyle", "PasswordLength", "PasswordGrouping",
-                  "PasswordSeparator", "RemovePassChars", "ExclusionSets",
+    ("Password", ["PasswordStyle", "PassphraseWords", "PasswordLength",
+                  "PasswordGrouping", "PasswordSeparator", "RemovePassChars", "ExclusionSets",
                   "PasswordRequirements"]),
     ("Escrow and inventory", ["EscrowCertificates", "StagedRotation",
                               "EscrowConfirmations", "InventoryHook",

@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2017-06-13
- Updated:   2026-11-17
+ Updated:   2026-12-22
 
  Purpose:
      Builds a PasswordPolicy from the preferences and generates a password
@@ -15,6 +15,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-22   joshua    PasswordStyle passphrase works;
+                        claude    PassphraseWords.
  4.0.0     2026-11-17   joshua    Uses the -newPassword password when given.
                         claude
  4.0.0     2026-11-11   joshua    Uses PasswordPolicy: exact length,
@@ -34,10 +36,7 @@ import Foundation
 // PasswordLength, requirements, exclusions, grouping and style.             //
 func currentPasswordPolicy(length: Int) -> PasswordPolicy {
     var style = (GetPreference(preference_key: "PasswordStyle") as? String ?? "random").lowercased()
-    if style == "passphrase" {
-        laps_log.print("PasswordStyle passphrase is not available in this build yet. Using readable.", .warn)
-        style = "readable"
-    } else if style != "random" && style != "readable" {
+    if !["random", "readable", "passphrase"].contains(style) {
         laps_log.print("Unknown PasswordStyle \"\(style)\". Using random.", .warn)
         style = "random"
     }
@@ -48,6 +47,7 @@ func currentPasswordPolicy(length: Int) -> PasswordPolicy {
         grouping = 4
         if separator.isEmpty { separator = "-" }
     }
+    if style == "passphrase" { grouping = 0 }   // the words are the groups
     return PasswordPolicy(
         length: length,
         excludedCharacters: Set(Constants.characters_to_remove),
@@ -55,7 +55,8 @@ func currentPasswordPolicy(length: Int) -> PasswordPolicy {
         requirements: Constants.passwordrequirements,
         grouping: grouping,
         separator: separator,
-        style: style
+        style: style,
+        words: min(10, max(4, GetPreference(preference_key: "PassphraseWords") as! Int))
     )
 }
 

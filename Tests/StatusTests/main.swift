@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-12-14
- Updated:   2026-12-14
+ Updated:   2026-12-22
 
  Purpose:
      Unit tests for StatusChecks (macOSLAPS/Extensions/StatusChecks.swift):
@@ -23,6 +23,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-22   joshua    firstPassWorks.
+                        claude
  4.0.0     2026-12-14   joshua    New file.
                         claude
 ===============================================================================
@@ -103,6 +105,19 @@ expect(verdict(report(["installedAt": iso(days: -400)])) == .protected, "an old 
 let freshNoAccount = report(["accountExists": false, "accountIsAdmin": NSNull(), "passwordStored": false,
                              "passwordVerifies": NSNull(), "lastResult": NSNull(), "lastRun": NSNull()])
 expect(verdict(freshNoAccount) == .settingUp, "before the first run, a missing account is still setting up")
+
+// FirstPass is tested before the first rotation (-status -v only).
+func firstPassLine(_ changes: [String: Any]) -> StatusChecks.Check? {
+    StatusChecks.checks(report(["passwordStored": false, "passwordVerifies": NSNull()].merging(changes) { $1 }))
+        .first { $0.text.hasPrefix("FirstPass") }
+}
+expect(firstPassLine([:]) == nil, "FirstPass not tested: no line")
+expect(firstPassLine(["firstPassWorks": true])?.kind == .pass, "a FirstPass that works passes")
+let wrongFirstPass = firstPassLine(["firstPassWorks": false])
+expect(wrongFirstPass?.kind == .fail && wrongFirstPass?.fix != nil, "a wrong FirstPass fails and says what to do")
+expect(firstPassLine(["firstPassWorks": false, "secureToken": false])?.kind == .warn,
+       "a wrong FirstPass without a secureToken only warns (the first rotation resets the password)")
+expect(!StatusChecks.json(h).contains("firstPassWorks"), "plain -status has no firstPassWorks key")
 
 // 4. Once a run has finished, the same failure needs IT.
 let firstRunFailed = report(["passwordStored": false, "passwordVerifies": NSNull(), "lastResult": "failed",

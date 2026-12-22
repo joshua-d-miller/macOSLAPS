@@ -6,7 +6,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-11-08
- Updated:   2026-12-14
+ Updated:   2026-12-22
 
  Purpose:
      macOSLAPS smoke test for GitHub-hosted macOS runners. Exercises the
@@ -24,6 +24,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-22   joshua    Passphrases, the -escrow log line,
+                        claude    FirstPass tested by -status -v.
  4.0.0     2026-12-14   joshua    deadline.plist (the menu bar) only in
                         claude    device mode; -status -v keeps its marks
                                   now that the app shares its checks;
@@ -230,6 +232,12 @@ check_pw() {
 ### | First rotation (FirstPass from preferences) | ###
 ### ----------------------------------------------- ###
 echo "::group::First rotation (FirstPass from preferences)"
+# Before the first rotation, -status -v tests FirstPass; plain -status never does.
+"$LAPS" -status -v 2>/dev/null | grep -q "✅ FirstPass is $ACCT's current password" && pass "-status -v: FirstPass works" || fail "-status -v does not confirm a working FirstPass"
+defaults write "$DOMAIN" FirstPass -string 'Not-The-Password'
+"$LAPS" -status -v 2>/dev/null | grep -Eq "(❌|⚠️ ) FirstPass is (not )?$ACCT's current password" && pass "-status -v: a wrong FirstPass is reported" || fail "-status -v misses a wrong FirstPass"
+"$LAPS" -status | grep -q firstPassWorks && fail "plain -status tested FirstPass" || pass "plain -status never tests FirstPass"
+defaults write "$DOMAIN" FirstPass -string "$FIRST"
 "$LAPS" -resetPassword && pass "first rotation exited 0" || fail "first rotation failed"
 PW1=$(get_pw) || fail "-getPassword failed after first rotation"
 check_pw "${PW1:-}" "rotation 1"
@@ -739,10 +747,10 @@ defaults delete "$DOMAIN" InventoryHook; defaults delete "$DOMAIN" InventoryHook
 echo "::endgroup::"
 
 # ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
-### -------------------------- ###
-### | PasswordStyle readable | ###
-### -------------------------- ###
-echo "::group::PasswordStyle readable"
+### --------------------------- ###
+### | Readable and passphrase | ###
+### --------------------------- ###
+echo "::group::PasswordStyle readable and passphrase, -escrow in the log"
 defaults write "$DOMAIN" PasswordStyle -string readable
 "$LAPS" -resetPassword >/dev/null 2>&1 || fail "readable rotation failed"
 RP=$(get_pw)
@@ -750,7 +758,16 @@ echo "sample: ${RP:0:4}-****"
 re='^[A-HJ-NP-Za-km-np-z2-9]{4}(-[A-HJ-NP-Za-km-np-z2-9]{4}){3}$'
 [[ "$RP" =~ $re ]] && pass "readable password is 4x4 groups without look-alikes or symbols" || fail "readable password format: length ${#RP}"
 dscl . -authonly "$ACCT" "$RP" >/dev/null 2>&1 && pass "readable password authenticates" || fail "readable password does not authenticate"
+defaults write "$DOMAIN" PasswordStyle -string passphrase
+"$LAPS" -resetPassword >/dev/null 2>&1 || fail "passphrase rotation failed"
+PP=$(get_pw)
+re='^([A-Z][a-z]{2,8}-){5}[0-9]{2}$'
+[[ "$PP" =~ $re ]] && pass "passphrase is five words and a number" || fail "passphrase format: length ${#PP}"
+dscl . -authonly "$ACCT" "$PP" >/dev/null 2>&1 && pass "passphrase authenticates" || fail "passphrase does not authenticate"
 defaults delete "$DOMAIN" PasswordStyle
+LOGF="/Library/Application Support/macOSLAPS/Logs/macOSLAPS.log"
+grep -q "The password for $ACCT was handed out by -escrow (plain text)" "$LOGF" && pass "-escrow logs that it handed out the password" || fail "no log line for -escrow"
+grep -qF "$PP" "$LOGF" && fail "the password is in the log" || pass "the password is never in the log"
 echo "::endgroup::"
 
 # ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #

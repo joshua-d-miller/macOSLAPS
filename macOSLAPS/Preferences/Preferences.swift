@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2017-06-13
- Updated:   2026-11-30
+ Updated:   2026-12-22
 
  Purpose:
      Reads the settings. macOSLAPS is moving from the original
@@ -24,6 +24,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-22   joshua    PassphraseWords.
+                        claude
  4.0.0     2026-11-30   joshua    Escrow.recipientConfig().
                         claude
  4.0.0     2026-11-22   joshua    AllowRead and AllowNewPassword (default
@@ -71,6 +73,7 @@ var defaultpreferences : [ String : Any ] = [
     "Method"                 :       "auto",
     "ADSchema"               :       "legacy",
     "PasswordStyle"          :       "random",
+    "PassphraseWords"        :       5,
     "InventoryHook"          :       "",
     "InventoryHookCommand"   :       [String](),
     "InventoryHookConfirms"  :       false,

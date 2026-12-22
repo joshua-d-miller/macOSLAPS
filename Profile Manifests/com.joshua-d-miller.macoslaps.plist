@@ -210,7 +210,7 @@
 			<key>pfm_title</key>
 			<string>Password style</string>
 			<key>pfm_description</key>
-			<string>random, or readable (letters and digits without look-alikes, grouped by 4, for reading over the phone). passphrase falls back to readable for now.</string>
+			<string>random; readable (letters and digits without look-alikes, grouped by 4, for reading over the phone); or passphrase (capitalized words and a number, like Copper-Lantern-Orbit-Meadow-Tulip-82, for typing by hand).</string>
 			<key>pfm_type</key>
 			<string>string</string>
 			<key>pfm_default</key>
@@ -224,11 +224,27 @@
 		</dict>
 		<dict>
 			<key>pfm_name</key>
+			<string>PassphraseWords</string>
+			<key>pfm_title</key>
+			<string>Words in a passphrase</string>
+			<key>pfm_description</key>
+			<string>PasswordStyle passphrase: how many words, 4 to 10. Each adds about 13 bits of randomness.</string>
+			<key>pfm_type</key>
+			<string>integer</string>
+			<key>pfm_default</key>
+			<integer>5</integer>
+			<key>pfm_range_min</key>
+			<integer>4</integer>
+			<key>pfm_range_max</key>
+			<integer>10</integer>
+		</dict>
+		<dict>
+			<key>pfm_name</key>
 			<string>PasswordLength</string>
 			<key>pfm_title</key>
 			<string>Password length</string>
 			<key>pfm_description</key>
-			<string>Generated characters. Separators are extra.</string>
+			<string>Generated characters. Separators are extra. With PasswordStyle passphrase it is a minimum: words are added until it is met.</string>
 			<key>pfm_type</key>
 			<string>integer</string>
 			<key>pfm_default</key>
@@ -256,7 +272,7 @@
 			<key>pfm_title</key>
 			<string>Group separator</string>
 			<key>pfm_description</key>
-			<string>Character between groups.</string>
+			<string>Character between groups, or between the words of a passphrase.</string>
 			<key>pfm_type</key>
 			<string>string</string>
 			<key>pfm_default</key>

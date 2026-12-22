@@ -24,10 +24,11 @@ The same list is in the repository as a [Jamf Pro custom schema and an iMazing P
 
 | Key | Type | Default | Values | What it does |
 |---|---|---|---|---|
-| `PasswordStyle` | string | `random` | `random`, `readable`, `passphrase` | random, or readable (letters and digits without look-alikes, grouped by 4, for reading over the phone). passphrase falls back to readable for now. |
-| `PasswordLength` | integer | `12` | 1 or more | Generated characters. Separators are extra. |
+| `PasswordStyle` | string | `random` | `random`, `readable`, `passphrase` | random; readable (letters and digits without look-alikes, grouped by 4, for reading over the phone); or passphrase (capitalized words and a number, like Copper-Lantern-Orbit-Meadow-Tulip-82, for typing by hand). |
+| `PassphraseWords` | integer | `5` | 4–10 | PasswordStyle passphrase: how many words, 4 to 10. Each adds about 13 bits of randomness. |
+| `PasswordLength` | integer | `12` | 1 or more | Generated characters. Separators are extra. With PasswordStyle passphrase it is a minimum: words are added until it is met. |
 | `PasswordGrouping` | integer | `0` | 0 or more | Insert a separator every N characters (0: none). |
-| `PasswordSeparator` | string | `-` |  | Character between groups. |
+| `PasswordSeparator` | string | `-` |  | Character between groups, or between the words of a passphrase. |
 | `RemovePassChars` | string | `'` |  | Characters never used in a password. |
 | `ExclusionSets` | array of string | (empty) | any of `symbols`, `letters`, `numbers` | Whole sets never used in a password. |
 | `PasswordRequirements` | dictionary | `Lowercase` 0, `Uppercase` 0, `Number` 0, `Symbol` 0 |  | Every password has at least this many of each kind. |

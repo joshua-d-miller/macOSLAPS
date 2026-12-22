@@ -28,7 +28,9 @@
 
 	<!-- Password -->
 	<key>PasswordStyle</key>
-	<string>random</string>           <!-- random or readable (letters/digits, no look-alikes, grouped by 4) -->
+	<string>random</string>           <!-- random, readable (letters/digits, no look-alikes, grouped by 4) or passphrase -->
+	<key>PassphraseWords</key>
+	<integer>5</integer>              <!-- passphrase: 4 to 10 words, then a number -->
 	<key>PasswordLength</key>
 	<integer>16</integer>             <!-- generated characters; separators are extra -->
 	<key>PasswordGrouping</key>

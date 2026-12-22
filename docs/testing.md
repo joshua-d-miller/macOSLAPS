@@ -43,7 +43,7 @@ Every build runs these on GitHub's macOS runners. A build can only be published 
 - Rotation: first rotation with FirstPass, forced rotation, 25 rotations through the password generator, the old password stops working.
 - Safety: a simulated secureToken account requires the old password; secureToken detection fails closed; stop signals mid-change are ignored; two runs at once don't interleave; an outside password change stops rotation without touching the account; `-firstPass` and `-firstPass -`.
 - Settings: new and old domains resolved per key.
-- `-status`, `-status -v`, `-escrow` in plain text and CMS, `-initialize`, staged rotation, the custom inventory hook, `PasswordStyle readable`.
+- `-status`, `-status -v`, `-escrow` in plain text and CMS, `-initialize`, staged rotation, the custom inventory hook, `PasswordStyle` `readable` and `passphrase`.
 - Device mode: reveal codes, wrong codes, the wait after five wrong codes, the grace deadline, `-expireIn`, the deadline met between scheduled runs, codes refused on the command line.
 - The privileged service: a standard user reveals through XPC, an unsigned copy is refused, rotate-now requests (including stale ones, which are ignored).
 - Admin group protection: unapproved admins removed, approved ones and groups kept, report mode, MDM-created admin list read.
@@ -105,6 +105,5 @@ A throwaway Samba domain controller with both LAPS schemas and a Mac runner join
 - **`ADSchema windowsLAPS` and `both` are new.** CI tests every schema against a Samba domain on each build, but not yet against Windows Server domain controllers.
 - **Windows LAPS encrypted passwords** (`msLAPS-EncryptedPassword`) are not supported.
 - **Entra ID** has no supported way for non-Windows devices to store LAPS passwords. With Intune, use custom attributes with `-escrow` (ideally encrypted), or device mode.
-- **`PasswordStyle passphrase`** falls back to `readable` for now.
 - **`-getPassword`** is deprecated and will be removed in 5.0. Use `-escrow`.
 - **The 3.0.4 and 4.0.0 (845) pkgs were re-signed** on Nov 14, 2026, ahead of Apple retiring the old signing authority on Feb 1, 2027. Their contents are unchanged and they're notarized, but their SHA-256 checksums changed.
