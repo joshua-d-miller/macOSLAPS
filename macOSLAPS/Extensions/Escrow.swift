@@ -236,13 +236,15 @@ enum Escrow {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         let encoded : Data?
+        var codeSet : String?
         if Reveal.deviceMode {
             guard let code = Reveal.currentCode() else {
                 printEscrowError("no reveal code could be created")
                 exit(1)
             }
+            codeSet = RunState.value("revealCodeSet")
             encoded = try? encoder.encode(DevicePayload(v: 1, mode: "device", account: Constants.local_admin,
-                revealCode: code, codeSet: RunState.value("revealCodeSet"), expires: isoDate(expires),
+                revealCode: code, codeSet: codeSet, expires: isoDate(expires),
                 rotatesAt: RunState.value("rotatesAt"), verified: verified, host: computerName()))
         } else {
             encoded = try? encoder.encode(Payload(v: 1, account: Constants.local_admin, password: current, set: isoDate(created),
@@ -269,7 +271,7 @@ enum Escrow {
             let output = try config.configured ? pem(envelope(json, recipients: config.recipients), label: "CMS")
                                                : String(decoding: json, as: UTF8.self)
             SecretOutput.write(output)
-            if Reveal.deviceMode { HandOut.log(codeSet: RunState.value("revealCodeSet") ?? "-") }
+            if Reveal.deviceMode { HandOut.log(codeSet: codeSet ?? "-") }
             if staged != nil { Staging.noteExported() } else { Staging.noteEscrowRan() }
             exit(0)
         } catch {

@@ -101,8 +101,8 @@
       return out;
     }
     if (p.type === "array") {
-      const list = (Array.isArray(v) ? v : [v]).map(x => coerce(p.items, x));
-      return list.includes(undefined) ? undefined : list.filter(Boolean);
+      const list = (Array.isArray(v) ? v : [v]).map(x => coerce(p.items, x)).filter(x => x !== undefined);
+      return list.length || Array.isArray(v) ? list : undefined;
     }
     if (isDict(v) || Array.isArray(v)) return undefined;
     const text = String(v).trim();
@@ -135,17 +135,24 @@
   function convert(schema, profile, answers) {
     const { found, others } = findSettings(isDict(profile) ? profile : {});
     const notes = [], imported = {}, unread = [], unknown = [];
+    // In one domain, the right spelling wins.
+    const named = s => ({
+      ...Object.fromEntries(Object.entries(KEY_ALIASES).filter(([wrong]) => wrong in s).map(([wrong, key]) => [key, s[wrong]])),
+      ...Object.fromEntries(Object.entries(s).filter(([key]) => !(key in KEY_ALIASES))),
+    });
     // The new domain wins key by key, as on the Mac.
-    for (const [given, value] of Object.entries({ ...found[LEGACY_DOMAIN], ...found[DOMAIN] })) {
-      const key = KEY_ALIASES[given] || given, p = schema.properties[key];
-      if (key.startsWith("Payload") || (key !== given && key in imported)) continue;
-      if (!p) { unknown.push(given); continue; }
+    const given = { ...named(found[LEGACY_DOMAIN] || {}), ...named(found[DOMAIN] || {}) };
+    for (const [key, value] of Object.entries(given)) {
+      const p = schema.properties[key];
+      if (key.startsWith("Payload")) continue;
+      if (!p) { unknown.push(key); continue; }
       if (NOT_OFFERED.includes(key)) { notes.push(`${key} was left out, so the password isn't in the new file. See “The account's current password” below.`); continue; }
       const v = coerce(p, value);
       if (v === undefined) unread.push(key); else imported[key] = v;
+      if (Array.isArray(value) && v.length < value.length) notes.push(`${key}: ${value.length - v.length} of ${value.length} entries can't be used, so they weren't copied.`);
     }
     if (!Object.keys(imported).length) throw new Error("There are no macOSLAPS settings in this file.");
-    if (imported.EscrowCertificates) imported.EscrowCertificates = imported.EscrowCertificates.map(pem);
+    if (imported.EscrowCertificates) imported.EscrowCertificates = imported.EscrowCertificates.filter(Boolean).map(pem);
 
     if (!("Method" in imported)) {
       imported.Method = "auto";
@@ -159,7 +166,9 @@
 
     const state = newState({
       ...answers,
-      mode: imported.RetrievalMode === "device" ? "device" : imported.Method !== "Local" ? "ad" : imported.EscrowCertificates?.length ? "cms" : "plain",
+      mode: imported.RetrievalMode === "device" ? "device" : imported.Method === "AD" ? "ad"
+        // Encrypted even if no certificate could be read: the download waits for one.
+        : given.EscrowCertificates?.length !== 0 && "EscrowCertificates" in given ? "cms" : "plain",
       account: imported.LocalAdminAccount || "admin",
       admins: (imported.ApprovedAdmins || []).join("\n"),
       certs: (imported.EscrowCertificates || []).join("\n"),

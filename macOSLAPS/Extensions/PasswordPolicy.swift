@@ -238,7 +238,8 @@ enum PasswordGenerator {
     /// required number of each kind. Grouping is not required.
     static func checkChosen(_ password: String, policy: PasswordPolicy) throws {
         let allowed = Set(policy.alphabet)
-        let separators = policy.usesGrouping ? Set(policy.separator) : []
+        let isPassphrase = policy.style.lowercased() == "passphrase"
+        let separators = policy.usesGrouping || isPassphrase ? Set(policy.separator) : []
         let body = password.filter { !separators.contains($0) }
         guard body.count >= policy.length else {
             throw PasswordGenerationError.chosenRejected("is shorter than PasswordLength (\(policy.length))")
@@ -246,7 +247,9 @@ enum PasswordGenerator {
         guard body.allSatisfy({ allowed.contains($0) }) else {
             throw PasswordGenerationError.chosenRejected("contains a character the password settings don't allow (RemovePassChars, ExclusionSets or PasswordStyle)")
         }
-        for cls in PasswordCharacterClass.allCases where body.filter({ cls.contains($0) }).count < policy.requiredCount(cls) {
+        // A passphrase's separators count, as when it is generated.
+        let counted = isPassphrase ? password : body
+        for cls in PasswordCharacterClass.allCases where counted.filter({ cls.contains($0) }).count < policy.requiredCount(cls) {
             throw PasswordGenerationError.chosenRejected("needs at least \(policy.requiredCount(cls)) \(cls.rawValue) character(s) (PasswordRequirements)")
         }
     }

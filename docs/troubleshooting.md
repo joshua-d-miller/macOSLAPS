@@ -31,7 +31,7 @@ Include both when you ask for help in #laps or open an issue. Neither prints a p
 :   Usually the same as above. If staged rotation is on, also try the `pending` password from `-escrow`.
 
 **The first rotation fails on a secureToken account**
-:   macOSLAPS needs the account's current password once. Set `FirstPass` or use `-firstPass -`. `macOSLAPS -status -v` tests whether `FirstPass` is right without changing anything. See [secureToken and FileVault](secure-token.md).
+:   macOSLAPS needs the account's current password once. Set `FirstPass` or use `-firstPass -`. `macOSLAPS -status -v` tests whether `FirstPass` is right without rotating. A wrong one counts as a failed login, so don't run it over and over. See [secureToken and FileVault](secure-token.md).
 
 **Settings seem ignored**
 :   Check `-showConfig`. Make sure the profile's domain is `com.joshua-d-miller.macoslaps` (or the legacy `edu.psu.macoslaps`), and that `Method` is `Local` for MDM setups: the built-in default is `AD`.

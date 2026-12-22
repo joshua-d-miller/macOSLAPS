@@ -278,6 +278,9 @@ expect(!chosenOK("Chosen|Pass-24", chosenPolicy), "chosen: an excluded character
 expect(!chosenOK("Chosen-Pass-x4", chosenPolicy), "chosen: too few numbers is refused")
 expect(!chosenOK("Chosen-Pass-24", PasswordPolicy(length: 12, style: "readable")), "chosen: symbols refused with PasswordStyle readable")
 expect(chosenOK("ABCD-EFGH-JKMN", PasswordPolicy(length: 12, grouping: 4, separator: "-", style: "readable")), "chosen: separators don't count toward the length")
+let phrase = "Banana-Cactus-Cabana-Attach-Cramp-24"
+expect(chosenOK(phrase, PasswordPolicy(length: 12, exclusionSets: ["symbols"], style: "passphrase")), "chosen: a passphrase's separators are allowed, as when generated")
+expect(chosenOK(phrase, PasswordPolicy(length: 12, requirements: ["Symbol": 1], style: "passphrase")), "chosen: a passphrase's separators count as symbols, as when generated")
 
 print("\(checks) checks, \(failures) failures")
 exit(failures == 0 ? 0 : 1)

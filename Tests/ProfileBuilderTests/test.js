@@ -100,6 +100,29 @@ const convert = xml => b.convert(schema, b.fromPlist(parse(b.plistText(xml)).chi
 const plist = body => `<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict>${body}</dict></plist>`;
 const LEGACY = "edu.psu.macoslaps";
 
+test("converting never drops encryption", () => {
+  const certs = body => convert(plist(`<key>Method</key><string>Local</string><key>EscrowCertificates</key><array>${body}</array>`));
+  const some = certs(`<dict/><string>${PEM(1)}</string>`);
+  assert.deepEqual(b.settings(some.state).EscrowCertificates, [PEM(1)]);
+  assert.match(some.notes.join("\n"), /EscrowCertificates/);
+  const none = certs("<dict/>").state;
+  assert.equal(none.answers.mode, "cms");
+  assert.match(b.problem(none.answers, b.settings(none)), /certificate/);
+});
+
+test("empty command arguments and a misspelled key in the new domain are kept", () => {
+  const payload = (type, body) => `<dict><key>PayloadType</key><string>${type}</string>${body}</dict>`;
+  const { state } = convert(plist(`<key>PayloadContent</key><array>
+    ${payload(LEGACY, "<key>PasswordSeparator</key><string>-</string>")}
+    ${payload("com.joshua-d-miller.macoslaps", `<key>PasswordSeperator</key><string>.</string>
+      <key>InventoryHookCommand</key><array><string>/bin/x</string><string></string><string>y</string></array>`)}</array>`));
+  const s = b.settings(state);
+  assert.equal(s.PasswordSeparator, ".");
+  assert.deepEqual(s.InventoryHookCommand, ["/bin/x", "", "y"]);
+  // Method auto: Macs that aren't bound to AD still need the escrow script.
+  assert.deepEqual([s.Method, state.answers.mode], ["auto", "plain"]);
+});
+
 test("other admins are removed only when asked", () => {
   assert.equal(schema.properties.AdminGroupPolicy.default, "report");
   assert.equal(b.fromAnswers(answers({ admins: "alice" })).AdminGroupPolicy, undefined);

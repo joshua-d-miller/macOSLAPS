@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2017-06-13
- Updated:   2026-11-17
+ Updated:   2026-12-22
 
  Purpose:
      The macOSLAPS log. Every message goes to the unified log (subsystem
@@ -24,6 +24,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-22   joshua    A closed stderr no longer stops a run.
+                        claude
  4.0.0     2026-11-17   joshua    One timestamp formatter for every line.
                         claude
  4.0.0     2026-11-12   joshua    Log lines can go to stderr so -status,
@@ -98,7 +100,8 @@ public class laps_log {
             let process = ProcessInfo.processInfo
             let text = "\(level.description())|\(timestamp.string(from: Foundation.Date()))|\(process.processName)|\(object)"
             if useStandardError {
-                FileHandle.standardError.write((text + "\n").data(using: .utf8)!)
+                // Never raises: a script may have closed stderr.
+                try? FileHandle.standardError.write(contentsOf: Data((text + "\n").utf8))
             } else {
                 Swift.print(text)
             }
