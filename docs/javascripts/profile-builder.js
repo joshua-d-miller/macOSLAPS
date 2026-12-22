@@ -154,10 +154,12 @@
     if (!Object.keys(imported).length) throw new Error("There are no macOSLAPS settings in this file.");
     if (imported.EscrowCertificates) imported.EscrowCertificates = imported.EscrowCertificates.filter(Boolean).map(pem);
 
-    if (!("Method" in imported)) {
-      imported.Method = "auto";
-      if (!found[DOMAIN]) notes.push("Your profile doesn't set Method. 3.x used Active Directory then; 4.0 uses it only on Macs bound to it, and stores the password for your MDM on the others. Check that Method below is what you want.");
-    }
+    const from3x = !("Method" in imported) && !found[DOMAIN];
+    imported.Method ??= "auto";
+    if (from3x)
+      notes.push("Your profile doesn't set Method. 3.x used Active Directory then; 4.0 uses it only on Macs bound to it, and stores the password for your MDM on the others. Check that Method below is what you want.");
+    else if (imported.Method === "auto" && imported.RetrievalMode !== "device")
+      notes.push("Method is auto: Macs bound to Active Directory keep the password there, and your MDM collects it from the others.");
     if (imported.ApprovedAdmins?.length && !("AdminGroupPolicy" in imported))
       notes.push("Your profile lists approved admins but doesn't set AdminGroupPolicy. macOSLAPS now only lists other admins then. Tick “Remove every other admin” if you want them removed.");
     if (unread.length) notes.push(`Not copied, because the value isn't valid (macOSLAPS uses its default): ${unread.join(", ")}.`);
