@@ -5,7 +5,7 @@ name: Retry jobs that got no runner
 # on macOS). That isn't a test result, so when a Build & Test or CodeQL run
 # ends with such a job, this waits for capacity to come back and re-runs the
 # failed jobs, up to 6 attempts in all, waiting longer each time (5, 10, 15,
-# 20, 25 minutes). Re-runs also move the macos-26 jobs to Intel runners, a separate
+# 20, 25 minutes). Re-runs also move ad-mac and CodeQL to Intel runners, a separate
 # pool (the runs-on in build.yml and codeql.yml). Runs whose jobs failed for any other
 # reason are left alone, as are runs on a commit that is no longer the head
 # of its branch.
