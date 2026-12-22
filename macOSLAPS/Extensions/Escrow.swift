@@ -31,8 +31,9 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
- 4.0.0     2026-12-22   joshua    -escrow logs when it handed out the
-                        claude    password or reveal code (never the value).
+ 4.0.0     2026-12-22   joshua    -escrow logs who it handed the password or
+                        claude    reveal code to (never the value), once per
+                                  password and reader.
  4.0.0     2026-11-30   joshua    recipientConfig() / RecipientConfig (was
                         claude    certificateConfig()); the payload goes
                                   through SecretOutput.
@@ -268,9 +269,9 @@ enum Escrow {
             let output = try config.configured ? pem(envelope(json, recipients: config.recipients), label: "CMS")
                                                : String(decoding: json, as: UTF8.self)
             SecretOutput.write(output)
-            // Who asked can't be known, but the log shows when it left the Mac.
             let what = Reveal.deviceMode ? "reveal code" : staged == nil ? "password" : "password and the staged next one"
-            laps_log.print("The \(what) for \(Constants.local_admin) was handed out by -escrow (\(config.configured ? "encrypted" : "plain text")).", .info)
+            HandOut.logOnce("The \(what) for \(Constants.local_admin) was handed out by -escrow (\(config.configured ? "encrypted" : "plain text"))",
+                            secret: [Reveal.deviceMode ? RunState.value("revealCodeSet") : created, staged?.created].map { $0 ?? "-" }.joined(separator: " "))
             if staged != nil { Staging.noteExported() } else { Staging.noteEscrowRan() }
             exit(0)
         } catch {
@@ -278,6 +279,44 @@ enum Escrow {
             printEscrowError("encryption failed: \(error)")
             exit(1)
         }
+    }
+}
+
+// ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: //
+// -------------------- //
+// | Who was given it | //
+// -------------------- //
+// The log line for a password or reveal code that left the Mac.             //
+enum HandOut {
+    /// The programs that started macOSLAPS, nearest first, up to launchd:
+    /// "/bin/zsh < /usr/local/jamf/bin/jamf".
+    static var reader : String {
+        var chain : [String] = []
+        var pid = getppid()
+        while pid > 1, chain.count < 10 {
+            var buffer = [CChar](repeating: 0, count: 4096)
+            chain.append(proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 ? String(cString: buffer) : "process \(pid)")
+            var info = proc_bsdinfo()
+            let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+            guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else { break }
+            pid = pid_t(info.pbi_ppid)
+        }
+        return chain.isEmpty ? "launchd" : chain.joined(separator: " < ")
+    }
+
+    static func log(_ text: String, reader: String = reader) {
+        laps_log.print("\(text) to \(reader).", .info)
+    }
+
+    /// An MDM runs -escrow at every inventory: log each reader once per password.
+    /// `secret` tells one password from the next (its date, never the password).
+    static func logOnce(_ text: String, secret: String) {
+        let who = reader
+        let known = RunState.arrayValue("handedOut")   // [secret, reader, reader, …]
+        let readers = known.first == secret ? Array(known.dropFirst()) : []
+        guard !readers.contains(who) else { return }
+        log(text, reader: who)
+        RunState.set(["handedOut": [secret] + readers + [who]])
     }
 }
 

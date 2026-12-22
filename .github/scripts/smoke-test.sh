@@ -766,7 +766,9 @@ re='^([A-Z][a-z]{2,8}-){5}[0-9]{2}$'
 dscl . -authonly "$ACCT" "$PP" >/dev/null 2>&1 && pass "passphrase authenticates" || fail "passphrase does not authenticate"
 defaults delete "$DOMAIN" PasswordStyle
 LOGF="/Library/Application Support/macOSLAPS/Logs/macOSLAPS.log"
-grep -q "The password for $ACCT was handed out by -escrow (plain text)" "$LOGF" && pass "-escrow logs that it handed out the password" || fail "no log line for -escrow"
+grep -q "The password for $ACCT was handed out by -escrow (plain text) to /.*bash" "$LOGF" && pass "-escrow logs who it handed the password to" || fail "no log line for -escrow: $(grep "handed out" "$LOGF" | tail -1)"
+LINES1=$(grep -c "handed out by -escrow" "$LOGF"); PP2=$(get_pw); LINES2=$(grep -c "handed out by -escrow" "$LOGF")
+[ "$PP2" = "$PP" ] && [ "$LINES1" -eq "$LINES2" ] && pass "the same reader and password are logged once" || fail "-escrow log lines went from $LINES1 to $LINES2"
 grep -qF "$PP" "$LOGF" && fail "the password is in the log" || pass "the password is never in the log"
 echo "::endgroup::"
 

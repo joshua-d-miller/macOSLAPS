@@ -11,7 +11,7 @@ Log messages go to stderr for these commands, so only the result is captured.
 
 | Folder | MDM |
 |---|---|
-| `jamf/` | Jamf Pro extension attributes (String) |
+| `jamf/` | Jamf Pro extension attributes (String). The escrow one must return the password at every inventory: a script that returns nothing leaves a blank value in Jamf Pro |
 | `intune/` | Intune custom attributes for macOS |
 | `workspace-one/` | Workspace ONE sensors |
 | `generic/` | SimpleMDM (not tested yet: a recurring script job that stores its output in a custom attribute) and anything else (Iru/Kandji, Mosyle, Addigy, ...) |

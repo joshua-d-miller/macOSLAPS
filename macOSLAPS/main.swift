@@ -339,7 +339,7 @@ func readForScripts() -> Never {
         exit(1)
     }
     SecretOutput.write(stored.password)
-    laps_log.print("The password for \(Constants.local_admin) was handed out by -read (plain text).", .info)
+    HandOut.log("The password for \(Constants.local_admin) was handed out by -read (plain text)")
     exit(0)
 }
 
