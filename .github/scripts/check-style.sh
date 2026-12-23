@@ -5,7 +5,7 @@
 ===============================================================================
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
- Updated:   2026-11-11
+ Updated:   2026-12-23
 
  Purpose:
      Every code file opens with the project's header (what it's for, who
@@ -20,6 +20,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-23   joshua    Checks JavaScript files too.
+                        claude
  4.0.0     2026-11-11   joshua    New file.
                         claude
 ===============================================================================
@@ -28,11 +30,12 @@ HEADER
 ### --------------- ###
 ### | Which files | ###
 ### --------------- ###
-### Swift, shell and zsh files tracked by git, minus the pending list.      ###
+### Swift, shell, zsh and JavaScript files tracked by git, minus the        ###
+### pending list.                                                           ###
 cd "$(dirname "$0")/../.." || exit 2
 PENDING=.github/style-pending.txt
 FAILURES=0
-mapfile -t FILES < <(git ls-files '*.swift' '*.sh' '*.zsh' 'packaging/*-scripts/*' | grep -vxFf <(grep -v '^#' "$PENDING" | sed '/^$/d'))
+mapfile -t FILES < <(git ls-files '*.swift' '*.sh' '*.zsh' '*.js' 'packaging/*-scripts/*' | grep -vxFf <(grep -v '^#' "$PENDING" | sed '/^$/d'))
 
 # ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
 ### ---------- ###

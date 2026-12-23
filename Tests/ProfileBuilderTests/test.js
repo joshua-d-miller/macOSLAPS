@@ -1,16 +1,52 @@
-// Tests for the docs site's profile builder (docs/javascripts/profile-builder.js).
-// Run: node --test Tests/ProfileBuilderTests/test.js   (python3 reads the plists back)
+/*
+===============================================================================
+ macOSLAPS | Tests | ProfileBuilderTests/test.js
+===============================================================================
+ Version:   4.0.0
+ Author:    Joshua D. Miller, Claude
+ Created:   2026-12-22
+ Updated:   2026-12-23
+
+ Purpose:
+     Tests for the docs site's profile builder
+     (docs/javascripts/profile-builder.js). No browser needed; python3
+     reads the profiles back.
+
+ Usage:
+     node --test Tests/ProfileBuilderTests/test.js
+===============================================================================
+ CHANGELOG
+===============================================================================
+ Version   Date         Author    Description
+ -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-23   joshua    New header and section style.
+                        claude
+ 4.0.0     2026-12-22   joshua    New file.
+                        claude
+===============================================================================
+*/
+
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { execFileSync } = require("node:child_process");
 const b = require("../../docs/javascripts/profile-builder.js");
 const schema = require("../../Profile Manifests/com.joshua-d-miller.macoslaps.json");
 
+// ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: //
+// ----------- //
+// | Helpers | //
+// ----------- //
+// A stand-in certificate, a set of answers, and a plist reader.             //
 const PEM = n => `-----BEGIN CERTIFICATE-----\nAAAA${n}\n-----END CERTIFICATE-----`;
 const answers = (more) => ({ mdm: "jamf", mode: "plain", account: "ladmin", admins: "", certs: "", ...more });
 const readPlist = xml => JSON.parse(execFileSync("python3",
   ["-c", "import json,plistlib,sys; print(json.dumps(plistlib.loads(sys.stdin.buffer.read())))"], { input: xml }));
 
+// ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: //
+// ------------------------ //
+// | Answers and settings | //
+// ------------------------ //
+// What the answers turn into, and what is refused.                          //
 test("answers become settings the schema knows", () => {
   assert.deepEqual(b.fromAnswers(answers()), { LocalAdminAccount: "ladmin", Method: "Local", InventoryHook: "jamf", AdminGroupPolicy: "report" });
   assert.deepEqual(b.fromAnswers(answers({ mdm: "intune", mode: "device", admins: " alice \n\ngroup:helpdesk" })),
@@ -54,6 +90,11 @@ test("a profile that would not do what was asked is refused", () => {
   assert.equal(check(answers({ mode: "device" }), { Method: "AD" }), "");   // device mode works with AD
 });
 
+// ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: //
+// ------------- //
+// | Downloads | //
+// ------------- //
+// The files the admin gets, and the scripts the page links to.              //
 test("the .mobileconfig is a valid plist with every value intact", () => {
   const all = Object.fromEntries(Object.entries(schema.properties).filter(([, p]) => "default" in p).map(([k, p]) => [k, p.default]));
   Object.assign(all, { RemovePassChars: `<&>'"`, PasswordSeparator: " ", PreferredDC: "a\u0001b", ApprovedAdmins: ["zoë", "group:x & y"], EscrowCertificates: [PEM(1)] });
@@ -91,6 +132,11 @@ test("every script the page links to exists", () => {
     assert.ok(fs.existsSync(path.join(__dirname, "../../integrations", f)), f);
 });
 
+// ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: //
+// ------------------------ //
+// | Converting a profile | //
+// ------------------------ //
+// Existing profiles, 3.x and 4.0, as different MDMs write them.             //
 // Python stands in for the browser's XML parser: nested { tagName, children, textContent }.
 const parse = xml => JSON.parse(execFileSync("python3", ["-c", `
 import json, sys, xml.etree.ElementTree as E

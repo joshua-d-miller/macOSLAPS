@@ -1,13 +1,43 @@
-/* ==========================================================================
-   macOSLAPS docs: the profile builder (docs/profile-builder.md)
-   Turns a few answers into settings, lets the admin add, change or remove
-   any of them, and saves a .mobileconfig or a Jamf Pro custom schema. All
-   of it runs in the browser. The settings come from settings.json, a link to
-   the Jamf Pro schema in "Profile Manifests/".
-   Tests: node --test Tests/ProfileBuilderTests/test.js
-   ========================================================================== */
+/*
+===============================================================================
+ macOSLAPS | Docs | profile-builder.js
+===============================================================================
+ Version:   4.0.0
+ Author:    Joshua D. Miller, Claude
+ Created:   2026-12-22
+ Updated:   2026-12-23
+
+ Purpose:
+     The profile builder on the docs site (docs/profile-builder.md). Turns
+     a few answers into settings, lets the admin add, change or remove any
+     of them, and saves a .mobileconfig or a Jamf Pro custom schema. It can
+     also open an existing profile, 3.x included, and convert it.
+     All of it runs in the browser; nothing is uploaded. The settings come
+     from settings.json, a link to the Jamf Pro schema in
+     "Profile Manifests/".
+
+ Tests:
+     node --test Tests/ProfileBuilderTests/test.js
+===============================================================================
+ CHANGELOG
+===============================================================================
+ Version   Date         Author    Description
+ -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-23   joshua    SimpleMDM: its job log keeps the script's
+                        claude    output. New header and section style.
+ 4.0.0     2026-12-22   joshua    New file. Converts 3.x profiles; adds the
+                        claude    Managed Login Items payload and, in device
+                                  mode, Notifications.
+===============================================================================
+*/
+
 // In a function: the site's instant navigation can run this file twice.
 (() => {
+  // ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: //
+  // ------------------- //
+  // | Names and links | //
+  // ------------------- //
+  // The preference domain, and each MDM's name and scripts.                 //
   const DOMAIN = "com.joshua-d-miller.macoslaps";
   const REPO = "https://github.com/joshua-d-miller/macOSLAPS/blob/main/integrations/";
   // A shared password must not sit in a downloaded file.
@@ -20,7 +50,11 @@
     other: { name: "your MDM", as: "custom inventory scripts that run as root. Workspace ONE has its own in integrations/workspace-one", escrow: "generic/macOSLAPS-Escrow.zsh", status: "generic/macOSLAPS-Status.zsh" },
   };
 
-  // ---------- Answers and settings ----------
+  // ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: //
+  // ------------------------ //
+  // | Answers and settings | //
+  // ------------------------ //
+  // The answers give a set of settings; the admin's own changes go on top.  //
   const lines = text => text.split("\n").map(s => s.trim()).filter(Boolean);
   const certificates = text => text.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g) || [];
 
@@ -51,6 +85,12 @@
       if (JSON.stringify(before[key]) !== JSON.stringify(after[key])) delete state.changes[key];
   }
 
+  // ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: //
+  // ------------------------ //
+  // | Checks before saving | //
+  // ------------------------ //
+  // Stops a download that wouldn't do what was asked, such as encryption    //
+  // without a certificate.                                                  //
   // Why this profile wouldn't do what the answers say, or "".
   function problem(a, s) {
     if (!(s.LocalAdminAccount || "").trim()) return "Enter the local admin account's short name.";
@@ -63,7 +103,12 @@
     return "";
   }
 
-  // ---------- An existing profile ----------
+  // ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: //
+  // --------------------- //
+  // | Reading a profile | //
+  // --------------------- //
+  // Finds the macOSLAPS settings in a .mobileconfig or .plist, and reads    //
+  // each value the way macOSLAPS does.                                      //
   const LEGACY_DOMAIN = "edu.psu.macoslaps";
   // Same aliases as macOSLAPS/Preferences/Preferences.swift.
   const KEY_ALIASES = { PasswordSeperator: "PasswordSeparator" };
@@ -132,6 +177,12 @@
     return { found, others };
   }
 
+  // ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: //
+  // ------------------------ //
+  // | Converting a profile | //
+  // ------------------------ //
+  // Fills in the answers and settings from it, and says what wasn't copied  //
+  // or needs a look.                                                        //
   // The builder's state for an existing profile, and what the admin should know.
   function convert(schema, profile, answers) {
     const { found, others } = findSettings(isDict(profile) ? profile : {});
@@ -183,7 +234,11 @@
     return { state, notes };
   }
 
-  // ---------- Downloads ----------
+  // ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: //
+  // ------------- //
+  // | Downloads | //
+  // ------------- //
+  // The .mobileconfig and the Jamf Pro custom schema.                       //
   // XML 1.0 has no control characters, not even escaped.
   const xml = s => String(s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, "")
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -225,7 +280,11 @@ ${plist({
     return JSON.stringify(out, null, 2) + "\n";
   }
 
-  // ---------- The page ----------
+  // ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: //
+  // --------------- //
+  // | Form fields | //
+  // --------------- //
+  // Builds the right field for each kind of setting.                        //
   function el(tag, props = {}, ...children) {
     const e = Object.assign(document.createElement(tag), props);
     e.append(...children);
@@ -266,6 +325,11 @@ ${plist({
     return el("input", { id, type: "text", value, autocomplete: "off", spellcheck: false, oninput: e => change(e.target.value) });
   }
 
+  // ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: //
+  // ------------ //
+  // | The page | //
+  // ------------ //
+  // Connects the form to the functions above and redraws it after a change. //
   function start(form, schema) {
     const $ = name => form.querySelector(`[data-pb="${name}"]`);
     const props = schema.properties;
@@ -354,6 +418,12 @@ ${plist({
     form.hidden = false;
   }
 
+  // ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: //
+  // -------- //
+  // | Main | //
+  // -------- //
+  // The tests load the functions; the site loads the settings and starts    //
+  // the form.                                                               //
   if (typeof module !== "undefined") {
     module.exports = { MDMS, plistText, fromPlist, convert, fromAnswers, newState, set, remove, settings, answer, problem, mobileconfig, jamfSchema };
     return;
