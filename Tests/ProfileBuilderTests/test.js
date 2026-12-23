@@ -162,8 +162,15 @@ test("converting never drops encryption", () => {
     b.remove(state, "EscrowCertificates");
     assert.equal(b.problem(state.answers, b.settings(state)), "", body);
   }
-  const empty = device("<array><string> </string></array>");
-  assert.equal(b.problem(empty.answers, b.settings(empty)), "");
+  // Empty on purpose stays in the profile: left out, a 3.x profile's certificates would count.
+  for (const body of ["<array/>", "<array><string> </string></array>"]) {
+    const empty = device(body);
+    assert.deepEqual([b.settings(empty).EscrowCertificates, b.problem(empty.answers, b.settings(empty))], [[], ""], body);
+  }
+  // Added in the list but left empty isn't on purpose.
+  const added = b.newState(answers({ mode: "device" }));
+  b.set(added, "EscrowCertificates", []);
+  assert.match(b.problem(added.answers, b.settings(added)), /certificate/);
   // Blank entries never counted as encryption on the Mac either.
   const blank = certs("<string></string><string> </string>").state;
   assert.deepEqual([blank.answers.mode, b.problem(blank.answers, b.settings(blank))], ["plain", ""]);
