@@ -16,7 +16,7 @@
   const MDMS = {
     jamf: { name: "Jamf Pro", as: "extension attributes", escrow: "jamf/macOSLAPS-Escrow-EA.zsh", status: "jamf/macOSLAPS-Status-EA.zsh" },
     intune: { name: "Microsoft Intune", as: "custom attributes for macOS", escrow: "intune/macOSLAPS-Escrow-CustomAttribute.zsh", status: "intune/macOSLAPS-Status-CustomAttribute.zsh" },
-    simplemdm: { name: "SimpleMDM", as: "recurring script jobs that store their output in a custom attribute. macOSLAPS hasn't been tested with SimpleMDM yet, so try one Mac first", escrow: "generic/macOSLAPS-Escrow.zsh", status: "generic/macOSLAPS-Status.zsh" },
+    simplemdm: { name: "SimpleMDM", as: "recurring script jobs that store their output in a custom attribute. macOSLAPS hasn't been tested with SimpleMDM yet, so try one Mac first. Its job log also keeps what a script printed, so choose encrypted passwords or device mode", escrow: "generic/macOSLAPS-Escrow.zsh", status: "generic/macOSLAPS-Status.zsh" },
     other: { name: "your MDM", as: "custom inventory scripts that run as root. Workspace ONE has its own in integrations/workspace-one", escrow: "generic/macOSLAPS-Escrow.zsh", status: "generic/macOSLAPS-Status.zsh" },
   };
 
