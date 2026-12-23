@@ -66,6 +66,8 @@
     // In device mode they encrypt the reveal code.
     const certs = certificates(a.certs);
     if (a.mode === "cms" || (a.mode === "device" && certs.length)) s.EscrowCertificates = certs;
+    // Said outright, as the opened profile and its certificates may stay installed.
+    if (a.mode === "plain" && a.hadCertificates) s.EscrowCertificates = [];
     if (a.mode === "device") { s.RetrievalMode = "device"; s.RevealGracePeriod = 4; }
     if (a.mdm === "jamf" && a.mode !== "ad") s.InventoryHook = "jamf";
     if (lines(a.admins).length) s.ApprovedAdmins = lines(a.admins);
@@ -75,7 +77,8 @@
   }
 
   // changes: what the admin did in the list, over the answers (undefined: removed).
-  const newState = answers => ({ answers, changes: {} });
+  // parked: the certificate list, while plain text is chosen.
+  const newState = answers => ({ answers, changes: {}, parked: undefined });
   const set = (state, key, value) => { state.changes[key] = value; };
   const remove = (state, key) => { state.changes[key] = undefined; };
   const settings = state => Object.fromEntries(
@@ -90,6 +93,13 @@
     // Another mode alone never drops certificates: only new ones do, or those pasted before if the list has none.
     if (a.certs !== certs || (a.mode !== mode && certificates(a.certs).length && !state.changes.EscrowCertificates?.length))
       delete state.changes.EscrowCertificates;
+    if (a.mode !== mode && a.mode === "plain") {
+      state.parked = state.changes.EscrowCertificates;
+      delete state.changes.EscrowCertificates;
+    } else if (a.mode !== mode && mode === "plain") {
+      if (state.parked && !state.changes.EscrowCertificates) state.changes.EscrowCertificates = state.parked;
+      state.parked = undefined;
+    }
   }
 
   // ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: //
@@ -102,7 +112,7 @@
   function problem(a, s) {
     if (!(s.LocalAdminAccount || "").trim()) return "Enter the local admin account's short name.";
     // noCertificates: the opened profile's own empty list, fine until it's edited (then it's another array).
-    if ((a.mode === "cms" || (s.EscrowCertificates && s.EscrowCertificates !== a.noCertificates)) && !(s.EscrowCertificates || []).length)
+    if ((a.mode === "cms" || (a.mode !== "plain" && s.EscrowCertificates && s.EscrowCertificates !== a.noCertificates)) && !(s.EscrowCertificates || []).length)
       return "Paste at least one certificate (PEM). Without one, the password or reveal code would be collected in plain text."
         + (a.mode === "cms" ? "" : " If you don't want encryption, remove EscrowCertificates above.");
     if (a.mode === "device" && s.RetrievalMode !== "device")
@@ -231,7 +241,7 @@
     if (others.length) notes.push(`Other payloads in the file, not copied: ${others.join(", ")}.`);
 
     const state = newState({
-      ...answers, noCertificates: encrypted ? undefined : imported.EscrowCertificates,
+      ...answers, hadCertificates: "EscrowCertificates" in imported, noCertificates: encrypted ? undefined : imported.EscrowCertificates,
       mode: imported.RetrievalMode === "device" ? "device" : imported.Method === "AD" ? "ad"
         : encrypted ? "cms" : "plain",
       account: imported.LocalAdminAccount || "admin",

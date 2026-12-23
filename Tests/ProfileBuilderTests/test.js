@@ -184,25 +184,35 @@ test("converting never drops encryption", () => {
 
 test("changing how IT gets the password never drops encryption", () => {
   const modes = ["plain", "cms", "device", "ad"], KEY = "EscrowCertificates";
-  const open = (retrieval, body) => convert(plist(`<key>Method</key><string>Local</string>${retrieval}<key>${KEY}</key><array>${body}</array>`)).state;
+  const open = (retrieval, certs) => b.convert(schema, { Method: "Local", ...retrieval, [KEY]: certs }, answers()).state;
   const result = state => { const s = b.settings(state); return [s[KEY], b.problem(state.answers, s)]; };
-  for (const retrieval of ["", "<key>RetrievalMode</key><string>device</string>"]) for (const one of modes) for (const two of modes) for (const end of ["cms", "device"]) {
+  for (const retrieval of [{}, { RetrievalMode: "device" }]) for (const one of modes) for (const two of modes) for (const end of ["cms", "device"]) {
     const go = state => { for (const mode of [one, two, end]) b.answer(state, { mode }); return result(state); };
-    const path = `${retrieval} ${one} ${two} ${end}`;
-    assert.deepEqual(go(open(retrieval, `<string>${PEM(1)}</string>`)), [[PEM(1)], ""], path);
-    assert.match(go(open(retrieval, "<dict/>"))[1], /certificate/, path);
+    const path = `${Object.keys(retrieval)} ${one} ${two} ${end}`;
+    assert.deepEqual(go(open(retrieval, [PEM(1)])), [[PEM(1)], ""], path);
+    assert.match(go(open(retrieval, [{}]))[1], /certificate/, path);
     // Empty on purpose stays so, and "encrypted" asks for a certificate.
-    const [certs, why] = go(open(retrieval, ""));
+    const [certs, why] = go(open(retrieval, []));
     assert.deepEqual([certs, why === ""], [[], end === "device"], path);
     // Added in the list of settings instead.
     const added = b.newState(answers({ mode: "device" }));
     b.set(added, KEY, [PEM(2)]);
     assert.deepEqual(go(added), [[PEM(2)], ""], path);
   }
-  // Plain text, chosen outright, is plain text.
-  const state = open("", `<string>${PEM(1)}</string>`);
-  b.answer(state, { mode: "plain" });
-  assert.deepEqual(result(state), [undefined, ""]);
+  // Plain text, chosen outright, is plain text, and says so: the opened profile may stay installed.
+  for (const body of [[PEM(1)], [{}], []]) for (const edit of [undefined, [PEM(2)], []]) {
+    const state = open({}, body);
+    b.answer(state, { mode: "device" });
+    if (edit) b.set(state, KEY, edit);
+    const kept = b.settings(state)[KEY];
+    b.answer(state, { mode: "plain" });
+    assert.deepEqual(result(state), [[], ""], `${body} ${edit}`);
+    // Another mode brings back what the list had, or the pasted certificates if it had none.
+    b.answer(state, { mode: "device" });
+    assert.deepEqual(b.settings(state)[KEY], kept.length || body[0] !== PEM(1) ? kept : body, `${body} ${edit}`);
+  }
+  assert.ok(!(KEY in b.fromAnswers(answers())), "not written when no profile had it");
+  const state = open({}, [PEM(1)]);
   // Removed on purpose stays removed while other answers change; "encrypted" brings the certificates back.
   b.answer(state, { mode: "device" }); b.remove(state, KEY); b.answer(state, { account: "other" });
   assert.deepEqual(result(state), [undefined, ""]);
