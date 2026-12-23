@@ -23,8 +23,10 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
- 4.0.0     2026-12-23   joshua    SimpleMDM: its job log keeps the script's
-                        claude    output. New header and section style.
+ 4.0.0     2026-12-23   joshua    Converting a device mode profile never drops
+                        claude    encryption. SimpleMDM: its job log keeps the
+                                  script's output. New header and section
+                                  style.
  4.0.0     2026-12-22   joshua    New file. Converts 3.x profiles; adds the
                         claude    Managed Login Items payload and, in device
                                   mode, Notifications.
@@ -94,8 +96,9 @@
   // Why this profile wouldn't do what the answers say, or "".
   function problem(a, s) {
     if (!(s.LocalAdminAccount || "").trim()) return "Enter the local admin account's short name.";
-    if (a.mode === "cms" && !(s.EscrowCertificates || []).length)
-      return "Paste at least one certificate (PEM). Without one, the password would be collected in plain text.";
+    if ((a.mode === "cms" || s.EscrowCertificates) && !(s.EscrowCertificates || []).length)
+      return "Paste at least one certificate (PEM). Without one, the password or reveal code would be collected in plain text."
+        + (a.mode === "cms" ? "" : " If you don't want encryption, remove EscrowCertificates above.");
     if (a.mode === "device" && s.RetrievalMode !== "device")
       return "Device mode needs RetrievalMode set to device. Without it, the MDM would collect the password itself.";
     if (a.mode !== "device" && (a.mode === "ad") !== (s.Method === "AD") && (s.Method ?? "auto") !== "auto")
@@ -204,7 +207,10 @@
       if (Array.isArray(value) && Array.isArray(v) && v.length < value.length) notes.push(`${key}: ${value.length - v.length} of ${value.length} entries can't be used, so they weren't copied.`);
     }
     if (!Object.keys(imported).length) throw new Error("There are no macOSLAPS settings in this file.");
-    if (imported.EscrowCertificates) imported.EscrowCertificates = imported.EscrowCertificates.filter(c => c.trim()).map(pem);
+    // Kept, even if no certificate could be read: the download waits for one. Blank entries don't count, as on the Mac.
+    const encrypted = [given.EscrowCertificates ?? []].flat().some(c => typeof c !== "string" || c.trim());
+    if (encrypted) imported.EscrowCertificates = (imported.EscrowCertificates || []).filter(c => c.trim()).map(pem);
+    else delete imported.EscrowCertificates;
 
     const from3x = !("Method" in imported) && !found[DOMAIN];
     imported.Method ??= "auto";
@@ -221,8 +227,7 @@
     const state = newState({
       ...answers,
       mode: imported.RetrievalMode === "device" ? "device" : imported.Method === "AD" ? "ad"
-        // Encrypted even if no certificate could be read: the download waits for one.
-        : [given.EscrowCertificates ?? []].flat().some(c => typeof c !== "string" || c.trim()) ? "cms" : "plain",
+        : encrypted ? "cms" : "plain",
       account: imported.LocalAdminAccount || "admin",
       admins: (imported.ApprovedAdmins || []).join("\n"),
       certs: (imported.EscrowCertificates || []).join("\n"),

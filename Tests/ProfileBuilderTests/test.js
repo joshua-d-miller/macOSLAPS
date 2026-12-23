@@ -19,8 +19,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
- 4.0.0     2026-12-23   joshua    New header and section style.
-                        claude
+ 4.0.0     2026-12-23   joshua    Unreadable certificates in device mode; new
+                        claude    header and section style.
  4.0.0     2026-12-22   joshua    New file.
                         claude
 ===============================================================================
@@ -154,6 +154,16 @@ test("converting never drops encryption", () => {
   const none = certs("<dict/>").state;
   assert.equal(none.answers.mode, "cms");
   assert.match(b.problem(none.answers, b.settings(none)), /certificate/);
+  // The reveal code is encrypted to them too, so device mode waits as well.
+  const device = body => convert(plist(`<key>RetrievalMode</key><string>device</string><key>EscrowCertificates</key>${body}`)).state;
+  for (const body of ["<dict/>", "<array><dict/></array>"]) {
+    const state = device(body);
+    assert.match(b.problem(state.answers, b.settings(state)), /certificate/, body);
+    b.remove(state, "EscrowCertificates");
+    assert.equal(b.problem(state.answers, b.settings(state)), "", body);
+  }
+  const empty = device("<array><string> </string></array>");
+  assert.equal(b.problem(empty.answers, b.settings(empty)), "");
   // Blank entries never counted as encryption on the Mac either.
   const blank = certs("<string></string><string> </string>").state;
   assert.deepEqual([blank.answers.mode, b.problem(blank.answers, b.settings(blank))], ["plain", ""]);
