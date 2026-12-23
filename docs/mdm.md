@@ -25,7 +25,7 @@ The [`integrations/`](https://github.com/joshua-d-miller/macOSLAPS/tree/main/int
 
 ### When a Jamf Pro attribute can't get the password
 
-Jamf Pro stores whatever an extension attribute prints over the last value, and admins report that printing nothing stores a blank. So the Jamf scripts print an error instead, and the ones that collect the password try three times first:
+Jamf Pro stores whatever an extension attribute prints over the last value, and admins report that printing nothing stores a blank. So the Jamf scripts print an error instead, and the ones that collect the password try three times first (once on a Mac still running 3.x or Build 845):
 
 | Attribute | Error looks like | Smart group criterion |
 |---|---|---|
