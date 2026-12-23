@@ -32,6 +32,8 @@ Jamf Pro stores whatever an extension attribute prints over the last value, and 
 | Escrow | `{"v":1,"status":"error",…}`, or `"status":"no-password"` before the first rotation | like `"status":"` |
 | Password, Expiration, both | `\| Error: … \|` | like `Error:` |
 
+All of them print `Not Installed` when macOSLAPS is missing, so add that as another criterion.
+
 Apart from `no-password`, the password is still on the Mac: fix the cause (`sudo macOSLAPS -status -v`), and the next inventory stores it again. **An error does replace the last password in Jamf Pro,** so watch that smart group.
 
 !!! tip "Replace scripts from 3.x"

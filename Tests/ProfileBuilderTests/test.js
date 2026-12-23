@@ -12,10 +12,10 @@ const readPlist = xml => JSON.parse(execFileSync("python3",
   ["-c", "import json,plistlib,sys; print(json.dumps(plistlib.loads(sys.stdin.buffer.read())))"], { input: xml }));
 
 test("answers become settings the schema knows", () => {
-  assert.deepEqual(b.fromAnswers(answers()), { LocalAdminAccount: "ladmin", Method: "Local", InventoryHook: "jamf" });
+  assert.deepEqual(b.fromAnswers(answers()), { LocalAdminAccount: "ladmin", Method: "Local", InventoryHook: "jamf", AdminGroupPolicy: "report" });
   assert.deepEqual(b.fromAnswers(answers({ mdm: "intune", mode: "device", admins: " alice \n\ngroup:helpdesk" })),
-    { LocalAdminAccount: "ladmin", Method: "Local", RetrievalMode: "device", RevealGracePeriod: 4, ApprovedAdmins: ["alice", "group:helpdesk"] });
-  assert.deepEqual(b.fromAnswers(answers({ mode: "ad" })), { LocalAdminAccount: "ladmin", Method: "AD", ADSchema: "legacy" });
+    { LocalAdminAccount: "ladmin", Method: "Local", RetrievalMode: "device", RevealGracePeriod: 4, ApprovedAdmins: ["alice", "group:helpdesk"], AdminGroupPolicy: "report" });
+  assert.deepEqual(b.fromAnswers(answers({ mode: "ad" })), { LocalAdminAccount: "ladmin", Method: "AD", ADSchema: "legacy", AdminGroupPolicy: "report" });
   for (const mode of ["plain", "cms", "device", "ad"])
     for (const [key, value] of Object.entries(b.fromAnswers(answers({ mode, certs: PEM(1) })))) {
       const p = schema.properties[key];
@@ -33,7 +33,7 @@ test("a removed or edited setting stays that way until its own answer changes", 
   const s = b.newState(answers());
   b.remove(s, "InventoryHook"); b.set(s, "Method", "auto"); b.set(s, "PasswordLength", 20);
   b.answer(s, { mode: "device" });
-  assert.deepEqual(b.settings(s), { LocalAdminAccount: "ladmin", RetrievalMode: "device", RevealGracePeriod: 4, Method: "auto", PasswordLength: 20 });
+  assert.deepEqual(b.settings(s), { LocalAdminAccount: "ladmin", RetrievalMode: "device", RevealGracePeriod: 4, Method: "auto", PasswordLength: 20, AdminGroupPolicy: "report" });
   b.answer(s, { mode: "ad" });
   assert.equal(b.settings(s).Method, "AD");
   b.set(s, "LocalAdminAccount", "old"); b.answer(s, { account: "new" });
@@ -108,6 +108,9 @@ test("converting never drops encryption", () => {
   const none = certs("<dict/>").state;
   assert.equal(none.answers.mode, "cms");
   assert.match(b.problem(none.answers, b.settings(none)), /certificate/);
+  // Blank entries never counted as encryption on the Mac either.
+  const blank = certs("<string></string><string> </string>").state;
+  assert.deepEqual([blank.answers.mode, b.problem(blank.answers, b.settings(blank))], ["plain", ""]);
 });
 
 test("a list where one value belongs is reported, not a crash", () => {
@@ -132,11 +135,14 @@ test("empty command arguments and a misspelled key in the new domain are kept", 
 
 test("other admins are removed only when asked", () => {
   assert.equal(schema.properties.AdminGroupPolicy.default, "report");
-  assert.equal(b.fromAnswers(answers({ admins: "alice" })).AdminGroupPolicy, undefined);
+  assert.equal(b.fromAnswers(answers({ admins: "alice" })).AdminGroupPolicy, "report");
   assert.equal(b.fromAnswers(answers({ enforce: "on" })).AdminGroupPolicy, "auto");
   const { state } = convert(plist(`<key>AdminGroupPolicy</key><string>enforce</string>`));
   assert.ok(state.answers.enforce);
   assert.equal(b.settings(state).AdminGroupPolicy, "enforce");
+  // Said outright: a 3.x profile that stays installed would otherwise still remove them.
+  b.answer(state, { enforce: null });
+  assert.equal(b.settings(state).AdminGroupPolicy, "report");
 });
 
 test("the 3.x example converts, and keeps 3.x's choice of Method to the Mac", () => {
@@ -145,7 +151,7 @@ test("the 3.x example converts, and keeps 3.x's choice of Method to the Mac", ()
   assert.deepEqual([s.DaysTillExpiration, s.LocalAdminAccount, s.PasswordLength, s.RemovePassChars, s.Method], [30, "admin", 14, "{}[]|", "auto"]);
   assert.equal(b.problem(state.answers, s), "");
   assert.match(notes.join("\n"), /Method/);
-  assert.ok(!("AdminGroupPolicy" in s) && !state.answers.enforce, "converting never turns admin removal on");
+  assert.ok(s.AdminGroupPolicy === "report" && !state.answers.enforce, "converting never turns admin removal on");
 });
 
 test("a 3.x profile's values are read the way macOSLAPS reads them", () => {

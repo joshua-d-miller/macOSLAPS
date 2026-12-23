@@ -41,7 +41,7 @@ Answer a few questions for a working setup, or start from the profile you use wi
 <label for="pb-q-admins">Other accounts that should stay admins, one per line</label>
 <textarea id="pb-q-admins" name="admins" rows="3" spellcheck="false" placeholder="group:helpdesk" aria-describedby="pb-q-admins-about"></textarea>
 <p id="pb-q-admins-about" class="pb-hint">Use short names, or <code>group:name</code> for a group's members. macOSLAPS lists any other admin in <code>-status</code> and its log.</p>
-<label><input type="checkbox" name="enforce"> <span><strong>Remove every other admin,</strong> except <code>root</code> and the admin your MDM created at enrollment. Leave this off until <code>-status</code> lists only accounts you want removed.</span></label>
+<label><input type="checkbox" name="enforce"> <span><strong>Remove every other admin,</strong> except <code>root</code> and the admin your MDM created at enrollment. Leave this off until <code>-status</code> lists only accounts you want removed. On Macs with SAP Privileges or another elevation tool, nobody is removed unless you change <code>AdminGroupPolicy</code> to <code>enforce</code> below.</span></label>
 </fieldset>
 </div>
 <h2 id="settings">Settings in your profile</h2>
@@ -69,7 +69,7 @@ Use **one** of them, not both:
 Deploy the profile **before** you install macOSLAPS, and try it on a test Mac first: `sudo macOSLAPS -showConfig` lists the settings in effect.
 
 !!! warning "Replacing a 3.x profile"
-    Keep the old profile until every Mac runs 4.0: 3.x reads only the old domain, `edu.psu.macoslaps`. Both can be installed at once, and 4.0 prefers the new one. See [Upgrading from 3.x](upgrading.md).
+    Keep the old profile until every Mac runs 4.0: 3.x reads only the old domain, `edu.psu.macoslaps`. Both can be installed at once, and 4.0 prefers the new one, setting by setting. So a setting you remove here still applies while the old profile has it: change its value instead. See [Upgrading from 3.x](upgrading.md).
 
 !!! info "The account's current password isn't in the profile"
     An account with a secureToken needs its current password once, for the first rotation. This page leaves out `FirstPass`, so a shared password never sits in a downloaded file. Run the first rotation from your MDM instead:

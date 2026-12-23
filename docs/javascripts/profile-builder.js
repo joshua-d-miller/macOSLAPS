@@ -31,7 +31,8 @@
     if (a.mode === "device") { s.RetrievalMode = "device"; s.RevealGracePeriod = 4; }
     if (a.mdm === "jamf" && a.mode !== "ad") s.InventoryHook = "jamf";
     if (lines(a.admins).length) s.ApprovedAdmins = lines(a.admins);
-    if (a.enforce) s.AdminGroupPolicy = "auto";
+    // Always written: a 3.x profile that stays installed fills in whatever this one leaves out.
+    s.AdminGroupPolicy = a.enforce ? "auto" : "report";
     return s;
   }
 
@@ -152,7 +153,7 @@
       if (Array.isArray(value) && Array.isArray(v) && v.length < value.length) notes.push(`${key}: ${value.length - v.length} of ${value.length} entries can't be used, so they weren't copied.`);
     }
     if (!Object.keys(imported).length) throw new Error("There are no macOSLAPS settings in this file.");
-    if (imported.EscrowCertificates) imported.EscrowCertificates = imported.EscrowCertificates.filter(Boolean).map(pem);
+    if (imported.EscrowCertificates) imported.EscrowCertificates = imported.EscrowCertificates.filter(c => c.trim()).map(pem);
 
     const from3x = !("Method" in imported) && !found[DOMAIN];
     imported.Method ??= "auto";
@@ -170,7 +171,7 @@
       ...answers,
       mode: imported.RetrievalMode === "device" ? "device" : imported.Method === "AD" ? "ad"
         // Encrypted even if no certificate could be read: the download waits for one.
-        : given.EscrowCertificates?.length !== 0 && "EscrowCertificates" in given ? "cms" : "plain",
+        : [given.EscrowCertificates ?? []].flat().some(c => typeof c !== "string" || c.trim()) ? "cms" : "plain",
       account: imported.LocalAdminAccount || "admin",
       admins: (imported.ApprovedAdmins || []).join("\n"),
       certs: (imported.EscrowCertificates || []).join("\n"),

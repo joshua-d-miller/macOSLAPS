@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-12-14
- Updated:   2026-12-22
+ Updated:   2026-12-23
 
  Purpose:
      What -status reports and what it means, without reading the Mac:
@@ -20,6 +20,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-23   joshua    With an elevation tool, the way to remove
+                        claude    other admins is enforce, not auto.
  4.0.0     2026-12-22   joshua    firstPassWorks: -status -v tests FirstPass
                         claude    before the first rotation.
  4.0.0     2026-12-14   joshua    New file: moved from Status.swift; the
@@ -250,7 +252,7 @@ enum StatusChecks {
             if enforced {
                 line(false, text, "They are removed on the next run. Add them to ApprovedAdmins to keep them.")
             } else if report.adminGroupPolicy == "report" {
-                warn("\(text). Not removed (AdminGroupPolicy report). To have macOSLAPS remove them, set AdminGroupPolicy to auto.")
+                warn("\(text). Not removed (AdminGroupPolicy report). To have macOSLAPS remove them, set AdminGroupPolicy to \(report.elevationTool.map { "enforce (with auto, \($0) prevents it)" } ?? "auto").")
             } else {
                 warn("\(text). Not removed (\(report.elevationTool ?? "an elevation tool") is installed).")
             }

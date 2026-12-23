@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-12-14
- Updated:   2026-12-22
+ Updated:   2026-12-23
 
  Purpose:
      Unit tests for StatusChecks (macOSLAPS/Extensions/StatusChecks.swift):
@@ -140,6 +140,10 @@ expect(verdict(listed) == .protected && StatusChecks.checks(listed).contains { $
        "report (the default): other admins are a warning, not a problem")
 let elevated = report(["unapprovedAdmins": ["eve"], "adminGroupPolicy": "auto", "elevationTool": "SAP Privileges"])
 expect(verdict(elevated) == .protected, "auto with an elevation tool: other admins are a warning")
+let advice = { (r: StatusReport) in StatusChecks.checks(r).filter { $0.text.contains("AdminGroupPolicy to") }.map { $0.text }.joined() }
+expect(advice(listed).contains("to auto"), "report: says auto removes them")
+expect(advice(report(["unapprovedAdmins": ["eve"], "elevationTool": "SAP Privileges"])).contains("to enforce"),
+       "report with an elevation tool: says enforce, since auto wouldn't remove them")
 expect(verdict(report(["passwordIsFirstPass": true])) == .needsIT, "still on FirstPass: needs IT")
 
 // 6. Warnings and unknowns alone don't alarm the user.
