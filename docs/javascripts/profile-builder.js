@@ -96,7 +96,8 @@
   // Why this profile wouldn't do what the answers say, or "".
   function problem(a, s) {
     if (!(s.LocalAdminAccount || "").trim()) return "Enter the local admin account's short name.";
-    if ((a.mode === "cms" || (s.EscrowCertificates && !a.plaintext)) && !(s.EscrowCertificates || []).length)
+    // noCertificates: the opened profile's own empty list, fine until it's edited (then it's another array).
+    if ((a.mode === "cms" || (s.EscrowCertificates && s.EscrowCertificates !== a.noCertificates)) && !(s.EscrowCertificates || []).length)
       return "Paste at least one certificate (PEM). Without one, the password or reveal code would be collected in plain text."
         + (a.mode === "cms" ? "" : " If you don't want encryption, remove EscrowCertificates above.");
     if (a.mode === "device" && s.RetrievalMode !== "device")
@@ -210,8 +211,7 @@
     // Kept, even if no certificate could be read: the download waits for one. Blank entries don't count, as on the Mac.
     const encrypted = [given.EscrowCertificates ?? []].flat().some(c => typeof c !== "string" || c.trim());
     // An empty list stays too: left out, a 3.x profile's certificates would count.
-    const plaintext = !encrypted && "EscrowCertificates" in imported;
-    if (encrypted || plaintext) imported.EscrowCertificates = (imported.EscrowCertificates || []).filter(c => c.trim()).map(pem);
+    if (encrypted || imported.EscrowCertificates) imported.EscrowCertificates = (imported.EscrowCertificates || []).filter(c => c.trim()).map(pem);
 
     const from3x = !("Method" in imported) && !found[DOMAIN];
     imported.Method ??= "auto";
@@ -226,7 +226,7 @@
     if (others.length) notes.push(`Other payloads in the file, not copied: ${others.join(", ")}.`);
 
     const state = newState({
-      ...answers, plaintext,
+      ...answers, noCertificates: encrypted ? undefined : imported.EscrowCertificates,
       mode: imported.RetrievalMode === "device" ? "device" : imported.Method === "AD" ? "ad"
         : encrypted ? "cms" : "plain",
       account: imported.LocalAdminAccount || "admin",

@@ -166,6 +166,11 @@ test("converting never drops encryption", () => {
   for (const body of ["<array/>", "<array><string> </string></array>"]) {
     const empty = device(body);
     assert.deepEqual([b.settings(empty).EscrowCertificates, b.problem(empty.answers, b.settings(empty))], [[], ""], body);
+    // Edited since, it no longer counts as on purpose.
+    b.set(empty, "EscrowCertificates", [PEM(1)]);
+    assert.equal(b.problem(empty.answers, b.settings(empty)), "", body);
+    b.set(empty, "EscrowCertificates", []);
+    assert.match(b.problem(empty.answers, b.settings(empty)), /certificate/, body);
   }
   // Added in the list but left empty isn't on purpose.
   const added = b.newState(answers({ mode: "device" }));
