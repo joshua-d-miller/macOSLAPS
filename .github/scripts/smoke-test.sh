@@ -887,8 +887,22 @@ dscl . -authonly "$ACCT" "$BEFORE" >/dev/null 2>&1 && fail "the revealed passwor
 # With no code yet, collections at the same moment must agree on the first one:
 # a code that another replaced would leave the MDM with one that doesn't work.
 security delete-generic-password -s com.joshua-d-miller.macoslaps.reveal /Library/Keychains/System.keychain >/dev/null 2>&1 || fail "removing the reveal code"
-FIRST=$(/bin/zsh -c 'for i in {1..8}; do "$1" -escrow 2>/dev/null & done; wait' _ "$LAPS" | grep -o '"revealCode":"[^"]*"' | sort | uniq -c)
-[ "$(awk '{print $1}' <<< "$FIRST")" = "8" ] && grep -qF "\"$(code_now)\"" <<< "$FIRST" && pass "eight collections with no code yet all get the same, working code" || fail "first code: $(awk '{print $1}' <<< "$FIRST" | xargs) of 8 collections per code"
+# The test holds the lock until all eight are waiting for it, so they do overlap.
+FIRST=$(python3 - "$LAPS" <<'PY'
+import fcntl, json, subprocess as sp, sys, time
+lock = open("/var/db/macoslaps/.reveal.lock", "a")
+fcntl.flock(lock, fcntl.LOCK_EX)
+runs = [sp.Popen([sys.argv[1], "-escrow"], stdout=sp.PIPE, stderr=sp.DEVNULL, text=True) for _ in range(8)]
+time.sleep(10)
+waiting = sum(r.poll() is None for r in runs)
+early = sp.run(["security", "find-generic-password", "-s", "com.joshua-d-miller.macoslaps.reveal",
+                "/Library/Keychains/System.keychain"], stdout=sp.DEVNULL, stderr=sp.DEVNULL).returncode == 0
+fcntl.flock(lock, fcntl.LOCK_UN)
+codes = {json.loads(r.communicate(timeout=60)[0]).get("revealCode") for r in runs}
+print(codes.pop() if waiting == 8 and not early and len(codes) == 1 else f"{waiting} waited, code made early: {early}, {len(codes)} different codes")
+PY
+)
+[ -n "$FIRST" ] && [ "$FIRST" = "$(code_now)" ] && pass "eight collections with no code yet all get the same, working code" || fail "first code: $(sed -E 's/^[A-Z0-9-]+$/not the current code/' <<< "$FIRST")"
 "$LAPS" -expireIn 0 >/dev/null 2>&1; "$LAPS" >/dev/null 2>&1   # clear the deadline the last reveal set
 # The wait starts at the fifth wrong code, somewhere between T0 and T1. Checking
 # against these (not against when -status runs) holds however slow the runner is.

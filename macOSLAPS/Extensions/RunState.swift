@@ -106,15 +106,16 @@ enum RunState {
         if values["rotatesAt"] != nil || remove.contains("rotatesAt") { Reveal.publishDeadline() }
     }
 
-    /// Runs `action` unless `entry` is already in the list `key`, then adds it (the last
-    /// 50 are kept). All under the lock, so runs at the same moment can't both do it.
-    /// `action` must not use RunState.
-    static func once(_ entry: String, in key: String, _ action: () -> Void) {
+    /// Runs `action` unless the list `key` already has `who` for `item`, then adds it.
+    /// Past 50 entries, those for other items go. All under the lock, so runs at the same
+    /// moment can't both do it. `action` must not use RunState.
+    static func once(_ who: String, for item: String, in key: String, _ action: () -> Void) {
         update { d in
-            let done = d[key] as? [String] ?? []
+            let entry = "\(item) \(who)", done = d[key] as? [String] ?? []
             guard !done.contains(entry) else { return }
             action()
-            d[key] = Array((done + [entry]).suffix(50))
+            let all = done + [entry]
+            d[key] = all.count > 50 ? all.filter { $0.hasPrefix(item + " ") } : all
         }
     }
 
