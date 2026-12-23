@@ -107,15 +107,20 @@ enum RunState {
     }
 
     /// Runs `action` unless the list `key` already has `who` for `item`, then adds it.
-    /// Past 50 entries, those for other items go. All under the lock, so runs at the same
-    /// moment can't both do it. `action` must not use RunState.
-    static func once(_ who: String, for item: String, in key: String, _ action: () -> Void) {
+    /// Past 50 entries, those for anything but `item` and the `current` item go. All under
+    /// the lock, so runs at the same moment can't both do it. `action` and `current` must
+    /// not use RunState.
+    static func once(_ who: String, for item: String, current: @autoclosure () -> String?, in key: String, _ action: () -> Void) {
         update { d in
             let entry = "\(item) \(who)", done = d[key] as? [String] ?? []
             guard !done.contains(entry) else { return }
             action()
-            let all = done + [entry]
-            d[key] = all.count > 50 ? all.filter { $0.hasPrefix(item + " ") } : all
+            var all = done + [entry]
+            if all.count > 50 {
+                let keep = [item, current() ?? item]
+                all.removeAll { old in !keep.contains { old.hasPrefix($0 + " ") } }
+            }
+            d[key] = all
         }
     }
 

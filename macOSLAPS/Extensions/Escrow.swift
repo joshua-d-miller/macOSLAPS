@@ -310,7 +310,7 @@ enum HandOut {
     /// (the code's stamp in the keychain) tells one code from the next.
     static func log(codeMade: String) {
         let who = reader
-        RunState.once(who, for: codeMade, in: "codeHandedOut") {
+        RunState.once(who, for: codeMade, current: Reveal.currentItem(create: false)?.created, in: "codeHandedOut") {
             laps_log.print("The reveal code for \(Constants.local_admin) was handed out by -escrow to \(who).", .info)
         }
     }
