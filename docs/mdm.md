@@ -24,7 +24,7 @@ The [`integrations/`](https://github.com/joshua-d-miller/macOSLAPS/tree/main/int
 `jamf/` also has James Smith's extension attributes in the 3.x format (password only, expiration only, or both), and `generic/` has Henri Kovanen's password scripts for any MDM. Henri's [`install/`](https://github.com/joshua-d-miller/macOSLAPS/tree/main/integrations/install) script installs macOSLAPS from your MDM. They used to be in the `jamf Extension Attributes/` and `MDM Scripts/` folders.
 
 !!! warning "SimpleMDM keeps a second copy"
-    SimpleMDM's job log also shows what a script printed. Encrypt the password with `EscrowCertificates`, or use device mode, so that no readable password ends up there.
+    SimpleMDM's job log also shows what a script printed. Set `EscrowCertificates` so that it is encrypted, in device mode too: otherwise the log shows the reveal code, and anyone signed in to that Mac can use it to see the password.
 
 ### When a Jamf Pro attribute can't get the password
 

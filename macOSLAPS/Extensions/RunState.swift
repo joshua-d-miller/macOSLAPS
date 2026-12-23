@@ -106,21 +106,19 @@ enum RunState {
         if values["rotatesAt"] != nil || remove.contains("rotatesAt") { Reveal.publishDeadline() }
     }
 
-    /// Runs `action` unless the list `key` already has `who` for `item`, then adds it.
-    /// Past 50 entries, those for anything but `item` and the `current` item go. All under
-    /// the lock, so runs at the same moment can't both do it. `action` and `current` must
-    /// not use RunState.
-    static func once(_ who: String, for item: String, current: @autoclosure () -> String?, in key: String, _ action: () -> Void) {
+    /// Runs `action` unless the list `key` already has `who` for `item`, then adds it. Only
+    /// the ten latest items are kept, with everyone in them. All under the lock, so runs at
+    /// the same moment can't both do it. `action` must not use RunState.
+    static func once(_ who: String, for item: String, in key: String, _ action: () -> Void) {
         update { d in
-            let entry = "\(item) \(who)", done = d[key] as? [String] ?? []
+            let entry = "\(item)\t\(who)", done = d[key] as? [String] ?? []
             guard !done.contains(entry) else { return }
             action()
-            var all = done + [entry]
-            if all.count > 50 {
-                let keep = [item, current() ?? item]
-                all.removeAll { old in !keep.contains { old.hasPrefix($0 + " ") } }
-            }
-            d[key] = all
+            func itemOf(_ entry: String) -> Substring { entry.prefix { $0 != "\t" } }
+            let all = done + [entry]
+            var latest : [Substring] = []
+            for item in all.reversed().map(itemOf) where !latest.contains(item) { latest.append(item) }
+            d[key] = all.filter { latest.prefix(10).contains(itemOf($0)) }
         }
     }
 
