@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-11-11
- Updated:   2026-12-14
+ Updated:   2026-12-23
 
  Purpose:
      Device mode (RetrievalMode device): the MDM gets a reveal code
@@ -30,6 +30,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-23   joshua    currentItem(): the code with its time.
+                        claude
  4.0.0     2026-12-14   joshua    deadline.plist (the menu bar countdown) only
                         claude    in device mode: escrow Macs show nothing,
                                   even during an -expireIn deadline.
@@ -116,6 +118,12 @@ enum Reveal {
         if let existing = KeychainService.load(service: KeychainNames.reveal)?.password { return existing }
         guard create, deviceMode else { return nil }
         return replaceCode(reason: "first reveal code")
+    }
+
+    /// The current code with the time it was made. The keychain writes and reads the two
+    /// together, so the time always belongs to that code.
+    static func currentItem() -> KeychainItem? {
+        currentCode() == nil ? nil : KeychainService.load(service: KeychainNames.reveal)
     }
 
     /// Burns the current code and stores a new one. Clears a lockout.

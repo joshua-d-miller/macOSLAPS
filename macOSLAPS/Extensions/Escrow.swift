@@ -238,15 +238,15 @@ enum Escrow {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         let encoded : Data?
-        var revealCode : String?
+        var codeMade : String?
         if Reveal.deviceMode {
-            guard let code = Reveal.currentCode() else {
+            guard let item = Reveal.currentItem() else {
                 printEscrowError("no reveal code could be created")
                 exit(1)
             }
-            revealCode = code
+            codeMade = item.created
             encoded = try? encoder.encode(DevicePayload(v: 1, mode: "device", account: Constants.local_admin,
-                revealCode: code, codeSet: RunState.value("revealCodeSet"), expires: isoDate(expires),
+                revealCode: item.password, codeSet: RunState.value("revealCodeSet"), expires: isoDate(expires),
                 rotatesAt: RunState.value("rotatesAt"), verified: verified, host: computerName()))
         } else {
             encoded = try? encoder.encode(Payload(v: 1, account: Constants.local_admin, password: current, set: isoDate(created),
@@ -273,7 +273,7 @@ enum Escrow {
             let output = try config.configured ? pem(envelope(json, recipients: config.recipients), label: "CMS")
                                                : String(decoding: json, as: UTF8.self)
             SecretOutput.write(output)
-            if let code = revealCode { HandOut.log(code: code) }
+            if Reveal.deviceMode { HandOut.log(codeMade: codeMade ?? "unknown") }
             if staged != nil { Staging.noteExported() } else { Staging.noteEscrowRan() }
             exit(0)
         } catch {
@@ -306,12 +306,11 @@ enum HandOut {
         return chain.isEmpty ? "launchd" : chain.joined(separator: " < ")
     }
 
-    /// An MDM runs -escrow at every inventory: log each reader once per code. Four
-    /// bytes of the code's hash tell one code from the next, and can't give it away.
-    static func log(code: String) {
+    /// An MDM runs -escrow at every inventory: log each reader once per code. `codeMade`
+    /// (the keychain's time for the code) tells one code from the next.
+    static func log(codeMade: String) {
         let who = reader
-        let id = SHA256.hash(data: Data(code.utf8)).prefix(4).map { String(format: "%02x", $0) }.joined()
-        RunState.once("\(id) \(who)", in: "codeHandedOut") {
+        RunState.once("\(codeMade) \(who)", in: "codeHandedOut") {
             laps_log.print("The reveal code for \(Constants.local_admin) was handed out by -escrow to \(who).", .info)
         }
     }
