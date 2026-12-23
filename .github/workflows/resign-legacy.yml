@@ -1,16 +1,44 @@
+#==============================================================================
+# macOSLAPS | CI | resign-legacy.yml
+#==============================================================================
+# Version:   4.0.0
+# Author:    Joshua D. Miller, Claude
+# Created:   2026-11-14
+# Updated:   2026-12-23
+#
+# Purpose:
+#     Apple retires the original Developer ID Sub-CA on 2027-02-01; pkgs
+#     signed under it stop installing. This re-signs the existing release
+#     pkgs with the current (G2) Developer ID Installer certificate,
+#     notarizes and staples them. The payload is untouched (pkgutil
+#     --expand / --flatten only drops the old signature).
+#
+# Usage:
+#     Actions → "Re-sign legacy release pkgs" → Run workflow.
+#     upload=false (default): dry run, the re-signed pkgs are a workflow
+#     artifact.
+#     upload=true: after notarization, stapling and a test install pass,
+#     replaces the assets on the existing GitHub releases (same file
+#     names, so links keep working).
+#==============================================================================
+# CHANGELOG
+#==============================================================================
+# Version   Date         Author    Description
+# -------   ----------   -------   --------------------------------------------
+# 4.0.0     2026-12-23   joshua    Project header and section style.
+#                        claude
+# 4.0.0     2026-12-01   joshua    CodeQL code quality findings.
+#                        claude
+# 4.0.0     2026-11-14   joshua    New file. Dry run on 2026-11-09 (run
+#                        claude    42709043929) passed.
+#==============================================================================
 name: Re-sign legacy release pkgs
 
-# Apple retires the original Developer ID Sub-CA on 2027-02-01; pkgs signed under it
-# stop installing. This re-signs the existing release pkgs with the current (G2)
-# Developer ID Installer certificate, notarizes and staples them. The payload is
-# untouched (pkgutil --expand / --flatten only drops the old signature).
-#
-# Run it from Actions -> "Re-sign legacy release pkgs" -> Run workflow.
-# upload=false (default): dry run, the re-signed pkgs are a workflow artifact.
-# upload=true: after notarization, stapling and a test install pass, replaces the
-# assets on the existing GitHub releases (same file names, so links keep working).
-# Dry run on 2026-11-09 (run 42709043929) passed.
-
+# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+### ------------ ###
+### | Triggers | ###
+### ------------ ###
+### By hand only.                                                           ###
 on:
   workflow_dispatch:
     inputs:
@@ -22,6 +50,11 @@ on:
 permissions:
   contents: write
 
+# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+### ----------- ###
+### | Re-sign | ###
+### ----------- ###
+### One job per release.                                                    ###
 jobs:
   resign:
     runs-on: macos-15

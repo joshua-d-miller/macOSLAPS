@@ -91,9 +91,9 @@ installer -pkg "$PKG" -target / >/dev/null || { echo "::error::install failed"; 
 pass "installed $(basename "$PKG")"
 
 # ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
-### ------------------------- ###
+### --------------------------- ###
 ### | DNS for the test domain | ###
-### ------------------------- ###
+### --------------------------- ###
 ### Only the test domain resolves through the DC; everything else is left   ###
 ### alone. The DC's own name is pinned in /etc/hosts for Kerberos.          ###
 mkdir -p /etc/resolver
@@ -130,9 +130,9 @@ nc -z -G 5 "$DC_IP" 389 && pass "LDAP reachable on $DC_IP" || fail "LDAP (389) n
 nc -z -G 5 "$DC_IP" 88 && pass "Kerberos reachable on $DC_IP" || fail "Kerberos (88) not reachable on $DC_IP"
 
 # ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
-### ----------------- ###
+### ------------------- ###
 ### | Join the domain | ###
-### ----------------- ###
+### ------------------- ###
 out=$(dsconfigad -add "$DOMAIN_DNS" -computer "$COMPUTER" -username Administrator \
   -password "$ADMINPASS" -force 2>&1) && pass "bound to $DOMAIN_DNS as $COMPUTER" \
   || { fail "dsconfigad -add: $out"; exit 1; }
@@ -415,9 +415,9 @@ else
 fi
 
 # ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
-### ------------------------------- ###
+### --------------------------------- ###
 ### | Device mode with ADRevealCode | ###
-### ------------------------------- ###
+### --------------------------------- ###
 ### AD gets the reveal code, never the password.                            ###
 echo "---- Device mode, ADSchema both, ADRevealCode"
 defaults write "$DOM" RetrievalMode -string device

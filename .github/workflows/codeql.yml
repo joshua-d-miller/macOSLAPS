@@ -1,17 +1,42 @@
+#==============================================================================
+# macOSLAPS | CI | codeql.yml
+#==============================================================================
+# Version:   4.0.0
+# Author:    Joshua D. Miller, Claude
+# Created:   2026-11-23
+# Updated:   2026-12-23
+#
+# Purpose:
+#     GitHub's code scanning (free for public repositories). It reads the
+#     Swift code as it's compiled, and these workflows, for security
+#     problems: a shell command or LDAP filter made from untrusted text, a
+#     password reaching a log or a file, weak randomness or cryptography,
+#     unsafe file handling, script injection in a workflow. Findings show
+#     up on the pull request and under Security → Code scanning.
+#     Runs on pull requests, on main (the baseline pull requests are
+#     compared with) and weekly, since new checks arrive with CodeQL
+#     updates even when the code hasn't changed. The build here is for
+#     analysis only: one architecture, unsigned, nothing packaged
+#     (build.yml makes the real one).
+#==============================================================================
+# CHANGELOG
+#==============================================================================
+# Version   Date         Author    Description
+# -------   ----------   -------   --------------------------------------------
+# 4.0.0     2026-12-23   joshua    Project header and section style.
+#                        claude
+# 4.0.0     2026-12-01   joshua    A re-run moves to an Intel runner.
+#                        claude
+# 4.0.0     2026-11-23   joshua    New file.
+#                        claude
+#==============================================================================
 name: CodeQL
 
-# GitHub's code scanning (free for public repositories). It reads the Swift
-# code as it's compiled, and these workflows, for security problems: a shell
-# command or LDAP filter made from untrusted text, a password reaching a log
-# or a file, weak randomness or cryptography, unsafe file handling, script
-# injection in a workflow. Findings show up on the pull request and under
-# Security → Code scanning.
-#
-# Runs on pull requests, on main (the baseline pull requests are compared
-# with) and weekly, since new checks arrive with CodeQL updates even when
-# the code hasn't changed. The build here is for analysis only: one
-# architecture, unsigned, nothing packaged (build.yml makes the real one).
-
+# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+### ------------ ###
+### | Triggers | ###
+### ------------ ###
+### When it runs.                                                           ###
 on:
   push:
     branches: [main]
@@ -32,6 +57,13 @@ on:
         required: false
         default: ''
 
+# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+### --------------------- ###
+### | One run at a time | ###
+### --------------------- ###
+### A new push to a pull request cancels that PR's older run, so superseded ###
+### runs don't hold the macOS runners. Pushes to main, tags and releases    ###
+### always finish.                                                          ###
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -39,6 +71,11 @@ concurrency:
 permissions:
   contents: read
 
+# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+### ----------- ###
+### | Analyze | ###
+### ----------- ###
+### One job per language.                                                   ###
 jobs:
   analyze:
     name: Analyze (${{ matrix.language }})

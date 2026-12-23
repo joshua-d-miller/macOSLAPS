@@ -36,12 +36,12 @@ import pathlib
 import re
 import sys
 
-# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
 # ------------ #
 # | Sections | #
 # ------------ #
-# Which keys go under which heading, in manifest order. A key missing     #
-# here fails the run, so a new setting can't be left off the page.        #
+# Which keys go under which heading, in manifest order. A key missing         #
+# here fails the run, so a new setting can't be left off the page.            #
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SCHEMA = ROOT / "Profile Manifests" / "com.joshua-d-miller.macoslaps.json"
 PAGE = ROOT / "docs" / "settings.md"
@@ -67,11 +67,11 @@ SECTIONS = [
 ]
 
 
-# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
 # -------------- #
 # | Formatting | #
 # -------------- #
-# One table row per key: name, type, default, allowed values, meaning.    #
+# One table row per key: name, type, default, allowed values, meaning.        #
 def type_of(prop):
     kind = prop["type"]
     if kind == "array":
@@ -163,11 +163,11 @@ def render():
     return "\n".join(out)
 
 
-# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
 # -------- #
 # | Main | #
 # -------- #
-# Write the page, or with --check compare it with the committed one.      #
+# Write the page, or with --check compare it with the committed one.          #
 if __name__ == "__main__":
     page = render()
     if "--check" in sys.argv:

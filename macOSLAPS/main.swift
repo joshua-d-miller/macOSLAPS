@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2017-06-13
- Updated:   2026-12-14
+ Updated:   2026-12-15
 
  Purpose:
      The macOSLAPS command. Reads the arguments, moves a password stored

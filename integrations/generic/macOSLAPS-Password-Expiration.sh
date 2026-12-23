@@ -5,6 +5,7 @@
 ===============================================================================
  Version:   4.0.0
  Author:    Henri Kovanen (Decens Oy), Joshua D. Miller, Claude
+ Created:   2024-08-06
  Updated:   2026-11-17
 
  Purpose:

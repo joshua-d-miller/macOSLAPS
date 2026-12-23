@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2017-06-13
- Updated:   2026-11-30
+ Updated:   2026-12-15
 
  Purpose:
      Changes the local admin's password. Rotation is done in a fixed order
@@ -19,9 +19,10 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
- 4.0.0     2026-12-15   joshua    Only a rejected password (kODErrorCredentials-
-                        claude    Invalid) counts as an outside change; any
-                                  other Open Directory error retries next run;
+ 4.0.0     2026-12-15   joshua    Only a rejected password
+                        claude    (kODErrorCredentialsInvalid) counts as an
+                                  outside change; any other Open Directory
+                                  error retries next run;
                                   a failed change with a working stored
                                   password says so (and keeps it for revert).
  4.0.0     2026-11-30   joshua    KeychainService.save logs the keychain error.

@@ -1,7 +1,35 @@
-# macOSLAPS documentation site, built with Zensical (zensical.org) from
-# docs/ and published to GitHub Pages by .github/workflows/docs.yml.
-# Preview locally: pip install zensical && zensical serve
-
+#==============================================================================
+# macOSLAPS | Docs | zensical.toml
+#==============================================================================
+# Version:   4.0.0
+# Author:    Joshua D. Miller, Claude
+# Created:   2026-11-12
+# Updated:   2026-12-23
+#
+# Purpose:
+#     The macOSLAPS documentation site, built with Zensical (zensical.org)
+#     from docs/ and published to GitHub Pages by
+#     .github/workflows/docs.yml.
+#
+# Usage:
+#     Preview locally: pip install zensical && zensical serve
+#==============================================================================
+# CHANGELOG
+#==============================================================================
+# Version   Date         Author    Description
+# -------   ----------   -------   --------------------------------------------
+# 4.0.0     2026-12-23   joshua    Project header and section style.
+#                        claude
+# 4.0.0     2026-12-22   joshua    Profile builder page.
+#                        claude
+# 4.0.0     2026-11-12   joshua    New file.
+#                        claude
+#==============================================================================
+# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+### -------- ###
+### | Site | ###
+### -------- ###
+### Name, address, stylesheet and pages.                                    ###
 [project]
 site_name = "macOSLAPS"
 site_description = "Rotates a local admin password on your Macs and keeps it where IT can get it."
@@ -43,6 +71,11 @@ nav = [
   { "joshua-d-miller.com" = "https://joshua-d-miller.com/" },
 ]
 
+# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+### --------- ###
+### | Theme | ###
+### --------- ###
+### Icons, navigation and the light and dark palettes.                      ###
 [project.theme]
 language = "en"
 logo = "images/icon.png"
@@ -85,6 +118,11 @@ accent = "custom"
 toggle.icon = "lucide/moon"
 toggle.name = "Theme: dark. Switch to auto"
 
+# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+### ----------------------- ###
+### | Markdown extensions | ###
+### ----------------------- ###
+### What the pages may use beyond plain Markdown.                           ###
 [project.markdown_extensions]
 abbr = {}
 admonition = {}

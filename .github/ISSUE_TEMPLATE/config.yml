@@ -1,3 +1,24 @@
+#==============================================================================
+# macOSLAPS | GitHub | ISSUE_TEMPLATE/config.yml
+#==============================================================================
+# Version:   4.0.0
+# Author:    Joshua D. Miller, Claude
+# Created:   2026-11-12
+# Updated:   2026-12-23
+#
+# Purpose:
+#     The links on GitHub's "New issue" page. Blank issues are off, so
+#     reports use the forms.
+#==============================================================================
+# CHANGELOG
+#==============================================================================
+# Version   Date         Author    Description
+# -------   ----------   -------   --------------------------------------------
+# 4.0.0     2026-12-23   joshua    Project header.
+#                        claude
+# 4.0.0     2026-11-12   joshua    New file.
+#                        claude
+#==============================================================================
 blank_issues_enabled: false
 contact_links:
   - name: Questions and setup help (#laps on MacAdmins Slack)

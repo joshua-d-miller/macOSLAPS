@@ -2,10 +2,30 @@
 ===============================================================================
  macOSLAPS | Resources | Localizable.strings (English)
 ===============================================================================
- Every string the app window and menu bar agent show. To translate, copy
- this file to <language>.lproj/Localizable.strings and change the values,
- never the keys. Keep each %@ and %d in the same order. CI checks that
- every AppUI.t("...") key appears here.
+ Version:   4.0.0
+ Author:    Joshua D. Miller, Claude
+ Created:   2026-11-12
+ Updated:   2026-12-23
+
+ Purpose:
+     Every string the app window and menu bar agent show. CI checks that
+     every AppUI.t("...") key appears here.
+
+ Usage:
+     To translate, copy this file to <language>.lproj/Localizable.strings
+     and change the values, never the keys. Keep each %@ and %d in the
+     same order.
+===============================================================================
+ CHANGELOG
+===============================================================================
+ Version   Date         Author    Description
+ -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-23   joshua    Version, dates and changelog in the header.
+                        claude
+ 4.0.0     2026-12-14   joshua    The escrow window: protected, setting up,
+                        claude    needs IT.
+ 4.0.0     2026-11-12   joshua    New file.
+                        claude
 ===============================================================================
 */
 

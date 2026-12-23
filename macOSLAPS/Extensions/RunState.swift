@@ -193,9 +193,9 @@ enum RunState {
 }
 
 // ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: //
-// ---------------- //
+// ----------------- //
 // | Date for JSON | //
-// ---------------- //
+// ----------------- //
 // Keychain dates as ISO 8601 with the time zone offset.                     //
 /// Converts a macOSLAPS date ("yyyy-MM-dd HH:mm:ss", local time, as stored in the keychain
 /// comment) to ISO 8601 with the time zone offset for JSON output. Unparseable → as is.

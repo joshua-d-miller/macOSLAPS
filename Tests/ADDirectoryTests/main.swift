@@ -66,9 +66,9 @@ expect(LDIF.values(of: "msLAPS-Password", in: plain).isEmpty, "a missing attribu
 expect(LDIF.values(of: "dn", in: "dn:: \(Data("CN=Café,DC=t".utf8).base64EncodedString())\n") == ["CN=Café,DC=t"], "a base64 DN")
 
 // ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: //
-// ------------------- //
+// -------------------- //
 // | Writing a change | //
-// ------------------- //
+// -------------------- //
 let change = LDIF.replace(dn: "CN=X,DC=t", attribute: "ms-Mcs-AdmPwd", value: "a\nb: c")
 let lines = change.components(separatedBy: "\n")
 expect(lines.count == 6 && lines[1] == "changetype: modify" && lines[2] == "replace: ms-Mcs-AdmPwd" && lines[4] == "-",
@@ -77,17 +77,17 @@ expect(lines[3] == "ms-Mcs-AdmPwd:: \(Data("a\nb: c".utf8).base64EncodedString()
 expect(lines[0] == "dn:: \(Data("CN=X,DC=t".utf8).base64EncodedString())", "the DN is base64")
 
 // ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: //
-// -------------------- //
+// ------------------- //
 // | Filter escaping | //
-// -------------------- //
+// ------------------- //
 expect(LDAPBackend.ldapEscape("CIMAC42$") == "CIMAC42$", "a normal account name is unchanged")
 expect(LDAPBackend.ldapEscape("a*b(c)d\\e") == "a\\2ab\\28c\\29d\\5ce", "filter characters are escaped")
 expect(LDAPBackend.ldapEscape("Café$") == "Café$", "non-ASCII stays intact")
 
 // ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: //
-// ------------------ //
+// ----------------- //
 // | DNS SRV order | //
-// ------------------ //
+// ----------------- //
 let records : [DomainControllers.SRV] = [(10, 100, "dc2.laps.test."), (0, 50, "dc1.laps.test."),
                                          (0, 100, "dc3.laps.test."), (0, 100, "DC3.laps.test.")]
 expect(DomainControllers.order(records) == ["dc3.laps.test", "dc1.laps.test", "dc2.laps.test"],
@@ -102,9 +102,9 @@ expect([UInt8]([0, 0, 0, 1, 1, 133, 9, 65]).withUnsafeBytes { DomainControllers.
 expect(DomainControllers.query("_ldap._tcp.dc._msdcs.invalid", timeout: 3).isEmpty, "a lookup with no answer returns nothing")
 
 // ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: //
-// ---------------------------------- //
-// | Writability and the fallback   | //
-// ---------------------------------- //
+// -------------------------------- //
+// | Writability and the fallback | //
+// -------------------------------- //
 // Fake domain controllers: one that refuses writes stands for an RODC.      //
 struct Refused: Error { let why: String }
 final class FakeDC: ADBackend {

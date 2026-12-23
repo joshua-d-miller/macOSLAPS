@@ -23,6 +23,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-23   joshua    The advice on other admins names the
+                        claude    AdminGroupPolicy value that removes them.
  4.0.0     2026-12-22   joshua    firstPassWorks; other admins only warn when
                         claude    they are not going to be removed.
  4.0.0     2026-12-14   joshua    New file.

@@ -53,9 +53,9 @@ rm -f /etc/samba/smb.conf
 rm -rf /var/lib/samba/private/* /var/lib/samba/*.tdb /var/lib/samba/*.ldb 2>/dev/null || true
 
 # ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
-### ------------------ ###
+### ----------------- ###
 ### | Names and DNS | ###
-### ------------------ ###
+### ----------------- ###
 ### The domain's DNS is the writable DC's; both DCs' names are pinned.      ###
 hostnamectl set-hostname "$RODC_HOSTNAME"
 sed -i "/[[:space:]]$RODC_HOSTNAME\b/d; /[[:space:]]$DC_HOSTNAME\b/d" /etc/hosts

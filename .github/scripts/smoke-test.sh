@@ -6,7 +6,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-11-08
- Updated:   2026-12-22
+ Updated:   2026-12-23
 
  Purpose:
      macOSLAPS smoke test for GitHub-hosted macOS runners. Exercises the
@@ -24,6 +24,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-23   joshua    Collections at the same moment get one
+                        claude    reveal code and one log line.
  4.0.0     2026-12-22   joshua    Passphrases, FirstPass tested by -status
                         claude    -v, who collected the reveal code;
                                   AdminGroupPolicy report by default.
@@ -769,13 +771,13 @@ defaults delete "$DOMAIN" PasswordStyle
 echo "::endgroup::"
 
 # ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
-### ----------------------------------------------------- ###
+### ------------------------------------------------------- ###
 ### | -read, -getPassword, -newPassword, -currentPassword | ###
-### ----------------------------------------------------- ###
-### The plaintext commands need AllowRead / AllowNewPassword from a real   ###
-### configuration profile, which CI can't install: checked here are that  ###
-### they are off, that local keys are ignored, and that certificates and   ###
-### device mode refuse them for their own reason.                          ###
+### ------------------------------------------------------- ###
+### The plaintext commands need AllowRead / AllowNewPassword from a real    ###
+### configuration profile, which CI can't install: checked here are that    ###
+### they are off, that local keys are ignored, and that certificates and    ###
+### device mode refuse them for their own reason.                           ###
 echo "::group::-read, -getPassword, -newPassword, -currentPassword"
 LOGF="/Library/Application Support/macOSLAPS/Logs/macOSLAPS.log"
 CUR=$(get_pw)

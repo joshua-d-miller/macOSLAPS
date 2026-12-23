@@ -93,7 +93,7 @@ pkgbuild --root "$root" --component-plist "$WORK/components.plist" --identifier 
 ### --------------------------- ###
 ### | Component: LaunchDaemon | ###
 ### --------------------------- ###
-### The check and service daemons, the menu bar LaunchAgent, the request   ###
+### The check and service daemons, the menu bar LaunchAgent, the request    ###
 ### folder and the install scripts.                                         ###
 root="$WORK/root-daemon"
 mkdir -p "$root/Library/LaunchDaemons"
