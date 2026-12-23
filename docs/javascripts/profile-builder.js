@@ -23,10 +23,10 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
- 4.0.0     2026-12-23   joshua    Converting a device mode profile never drops
-                        claude    encryption. SimpleMDM: its job log keeps the
-                                  script's output. New header and section
-                                  style.
+ 4.0.0     2026-12-23   joshua    Opening a profile or changing the answers
+                        claude    never drops encryption. SimpleMDM: its job
+                                  log keeps the script's output. New header
+                                  and section style.
  4.0.0     2026-12-22   joshua    New file. Converts 3.x profiles; adds the
                         claude    Managed Login Items payload and, in device
                                   mode, Notifications.
@@ -63,7 +63,9 @@
   function fromAnswers(a) {
     const s = { LocalAdminAccount: a.account.trim(), Method: a.mode === "ad" ? "AD" : "Local" };
     if (a.mode === "ad") s.ADSchema = "legacy";
-    if (a.mode === "cms") s.EscrowCertificates = certificates(a.certs);
+    // In device mode they encrypt the reveal code.
+    const certs = certificates(a.certs);
+    if (a.mode === "cms" || (a.mode === "device" && certs.length)) s.EscrowCertificates = certs;
     if (a.mode === "device") { s.RetrievalMode = "device"; s.RevealGracePeriod = 4; }
     if (a.mdm === "jamf" && a.mode !== "ad") s.InventoryHook = "jamf";
     if (lines(a.admins).length) s.ApprovedAdmins = lines(a.admins);
@@ -79,12 +81,15 @@
   const settings = state => Object.fromEntries(
     Object.entries({ ...fromAnswers(state.answers), ...state.changes }).filter(([, v]) => v !== undefined));
   function answer(state, more) {
-    const before = fromAnswers(state.answers);
+    const { mode, certs } = state.answers, before = fromAnswers(state.answers);
     Object.assign(state.answers, more);
-    const after = fromAnswers(state.answers);
+    const a = state.answers, after = fromAnswers(a);
     // A new answer replaces a change to the same setting, and only that one.
     for (const key of Object.keys({ ...before, ...after }))
-      if (JSON.stringify(before[key]) !== JSON.stringify(after[key])) delete state.changes[key];
+      if (key !== "EscrowCertificates" && JSON.stringify(before[key]) !== JSON.stringify(after[key])) delete state.changes[key];
+    // Another mode alone never drops certificates: only new ones do, or those pasted before if the list has none.
+    if (a.certs !== certs || (a.mode !== mode && certificates(a.certs).length && !state.changes.EscrowCertificates?.length))
+      delete state.changes.EscrowCertificates;
   }
 
   // ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: //
@@ -236,7 +241,8 @@
     });
     const answered = fromAnswers(state.answers);
     for (const [key, value] of Object.entries(imported))
-      if (JSON.stringify(value) !== JSON.stringify(answered[key])) set(state, key, value);
+      // An empty certificate list is always kept, so it outlives another mode.
+      if (JSON.stringify(value) !== JSON.stringify(answered[key]) || (key === "EscrowCertificates" && !value.length)) set(state, key, value);
     return { state, notes };
   }
 

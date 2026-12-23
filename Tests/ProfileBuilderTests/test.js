@@ -19,8 +19,9 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
- 4.0.0     2026-12-23   joshua    Unreadable certificates in device mode; new
-                        claude    header and section style.
+ 4.0.0     2026-12-23   joshua    Certificates survive opening a profile and
+                        claude    changing the answers; new header and section
+                                  style.
  4.0.0     2026-12-22   joshua    New file.
                         claude
 ===============================================================================
@@ -179,6 +180,36 @@ test("converting never drops encryption", () => {
   // Blank entries never counted as encryption on the Mac either.
   const blank = certs("<string></string><string> </string>").state;
   assert.deepEqual([blank.answers.mode, b.problem(blank.answers, b.settings(blank))], ["plain", ""]);
+});
+
+test("changing how IT gets the password never drops encryption", () => {
+  const modes = ["plain", "cms", "device", "ad"], KEY = "EscrowCertificates";
+  const open = (retrieval, body) => convert(plist(`<key>Method</key><string>Local</string>${retrieval}<key>${KEY}</key><array>${body}</array>`)).state;
+  const result = state => { const s = b.settings(state); return [s[KEY], b.problem(state.answers, s)]; };
+  for (const retrieval of ["", "<key>RetrievalMode</key><string>device</string>"]) for (const one of modes) for (const two of modes) for (const end of ["cms", "device"]) {
+    const go = state => { for (const mode of [one, two, end]) b.answer(state, { mode }); return result(state); };
+    const path = `${retrieval} ${one} ${two} ${end}`;
+    assert.deepEqual(go(open(retrieval, `<string>${PEM(1)}</string>`)), [[PEM(1)], ""], path);
+    assert.match(go(open(retrieval, "<dict/>"))[1], /certificate/, path);
+    // Empty on purpose stays so, and "encrypted" asks for a certificate.
+    const [certs, why] = go(open(retrieval, ""));
+    assert.deepEqual([certs, why === ""], [[], end === "device"], path);
+    // Added in the list of settings instead.
+    const added = b.newState(answers({ mode: "device" }));
+    b.set(added, KEY, [PEM(2)]);
+    assert.deepEqual(go(added), [[PEM(2)], ""], path);
+  }
+  // Plain text, chosen outright, is plain text.
+  const state = open("", `<string>${PEM(1)}</string>`);
+  b.answer(state, { mode: "plain" });
+  assert.deepEqual(result(state), [undefined, ""]);
+  // Removed on purpose stays removed while other answers change; "encrypted" brings the certificates back.
+  b.answer(state, { mode: "device" }); b.remove(state, KEY); b.answer(state, { account: "other" });
+  assert.deepEqual(result(state), [undefined, ""]);
+  b.answer(state, { mode: "cms" });
+  assert.deepEqual(result(state), [[PEM(1)], ""]);
+  b.answer(state, { certs: PEM(3) });
+  assert.deepEqual(result(state), [[PEM(3)], ""]);
 });
 
 test("a list where one value belongs is reported, not a crash", () => {
