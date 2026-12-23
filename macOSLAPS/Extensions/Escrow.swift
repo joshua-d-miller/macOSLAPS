@@ -307,7 +307,7 @@ enum HandOut {
     }
 
     /// An MDM runs -escrow at every inventory: log each reader once per code. `codeMade`
-    /// (the keychain's time for the code) tells one code from the next.
+    /// (the code's stamp in the keychain) tells one code from the next.
     static func log(codeMade: String) {
         let who = reader
         RunState.once("\(codeMade) \(who)", in: "codeHandedOut") {

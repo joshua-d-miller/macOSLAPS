@@ -76,13 +76,20 @@ enum RunState {
     /// can't write back a stale copy over another's change.
     private static func update(_ change: (inout [String: Any]) -> Void) {
         guard getuid() == 0 else { return }
+        locked("state") {
+            var dict = load()
+            change(&dict)
+            save(dict)
+        }
+    }
+    /// Runs `body` while holding the named lock. Not reentrant: `body` must not take the
+    /// same lock again.
+    static func locked<T>(_ name: String, _ body: () -> T) -> T {
         try? FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        let lock = open(directory + "/.state.lock", O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+        let lock = open(directory + "/.\(name).lock", O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
         if lock >= 0 { flock(lock, LOCK_EX) }
         defer { if lock >= 0 { flock(lock, LOCK_UN); close(lock) } }
-        var dict = load()
-        change(&dict)
-        save(dict)
+        return body()
     }
 
     // MARK: Generic values (used by Staging)

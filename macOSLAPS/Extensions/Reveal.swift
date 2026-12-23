@@ -30,8 +30,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
- 4.0.0     2026-12-23   joshua    currentItem(): the code with its time.
-                        claude
+ 4.0.0     2026-12-23   joshua    currentItem(): the code with its unique
+                        claude    stamp; the first code is made under a lock.
  4.0.0     2026-12-14   joshua    deadline.plist (the menu bar countdown) only
                         claude    in device mode: escrow Macs show nothing,
                                   even during an -expireIn deadline.
@@ -115,22 +115,27 @@ enum Reveal {
 
     /// The current code; a new one is made when there is none (device mode only).
     static func currentCode(create: Bool = true) -> String? {
-        if let existing = KeychainService.load(service: KeychainNames.reveal)?.password { return existing }
-        guard create, deviceMode else { return nil }
-        return replaceCode(reason: "first reveal code")
+        currentItem(create: create)?.password
     }
 
-    /// The current code with the time it was made. The keychain writes and reads the two
-    /// together, so the time always belongs to that code.
-    static func currentItem() -> KeychainItem? {
-        currentCode() == nil ? nil : KeychainService.load(service: KeychainNames.reveal)
+    /// The current code with its creation stamp, which is unique to that code and not
+    /// secret. The keychain writes and reads the two together.
+    static func currentItem(create: Bool = true) -> KeychainItem? {
+        func stored() -> KeychainItem? { KeychainService.load(service: KeychainNames.reveal) }
+        if let existing = stored() { return existing }
+        guard create, deviceMode else { return nil }
+        // Collections at the same moment must all get the same first code.
+        return RunState.locked("reveal") {
+            stored() ?? (replaceCode(reason: "first reveal code") == nil ? nil : stored())
+        }
     }
 
     /// Burns the current code and stores a new one. Clears a lockout.
     @discardableResult
     static func replaceCode(reason: String) -> String? {
         let code = newCode()
-        guard KeychainService.save(service: KeychainNames.reveal, account: Constants.local_admin, value: code) else {
+        let stamp = "\(Constants.dateFormatter.string(from: Date())) \(UUID().uuidString)"
+        guard KeychainService.save(service: KeychainNames.reveal, account: Constants.local_admin, value: code, created: stamp) else {
             laps_log.print("Unable to store a new reveal code.", .error)
             return nil
         }

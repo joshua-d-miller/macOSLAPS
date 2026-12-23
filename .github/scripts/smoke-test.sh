@@ -884,6 +884,11 @@ CODE3=$(code_now); AFTER=$(reveal_pw "$CODE3")
 [ -n "$AFTER" ] && [ "$AFTER" != "$BEFORE" ] && dscl . -authonly "$ACCT" "$AFTER" >/dev/null 2>&1 && pass "passed deadline: the next run rotated" || fail "no rotation after the deadline"
 [ "$CODE3" != "$CODE" ] && ! rev "$CODE" "$LAPS" >/dev/null 2>&1 && pass "the rotation issued a new code; the old one no longer works" || fail "old code after the rotation"
 dscl . -authonly "$ACCT" "$BEFORE" >/dev/null 2>&1 && fail "the revealed password still works after the deadline" || pass "the revealed password stopped working"
+# With no code yet, collections at the same moment must agree on the first one:
+# a code that another replaced would leave the MDM with one that doesn't work.
+security delete-generic-password -s com.joshua-d-miller.macoslaps.reveal /Library/Keychains/System.keychain >/dev/null 2>&1 || fail "removing the reveal code"
+FIRST=$(/bin/zsh -c 'for i in {1..8}; do "$1" -escrow 2>/dev/null & done; wait' _ "$LAPS" | grep -o '"revealCode":"[^"]*"' | sort | uniq -c)
+[ "$(awk '{print $1}' <<< "$FIRST")" = "8" ] && grep -qF "\"$(code_now)\"" <<< "$FIRST" && pass "eight collections with no code yet all get the same, working code" || fail "first code: $(awk '{print $1}' <<< "$FIRST" | xargs) of 8 collections per code"
 "$LAPS" -expireIn 0 >/dev/null 2>&1; "$LAPS" >/dev/null 2>&1   # clear the deadline the last reveal set
 # The wait starts at the fifth wrong code, somewhere between T0 and T1. Checking
 # against these (not against when -status runs) holds however slow the runner is.
