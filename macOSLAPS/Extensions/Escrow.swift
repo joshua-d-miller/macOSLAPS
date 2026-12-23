@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-11-10
- Updated:   2026-12-22
+ Updated:   2026-12-23
 
  Purpose:
      -escrow prints the current password for an MDM inventory attribute
@@ -31,6 +31,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-23   joshua    Collections at the same moment log the
+                        claude    reveal code once.
  4.0.0     2026-12-22   joshua    Device mode: -escrow logs which programs
                         claude    it gave the reveal code to (never the
                                   code), once per code and reader.
@@ -236,15 +238,15 @@ enum Escrow {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         let encoded : Data?
-        var codeSet : String?
+        var revealCode : String?
         if Reveal.deviceMode {
             guard let code = Reveal.currentCode() else {
                 printEscrowError("no reveal code could be created")
                 exit(1)
             }
-            codeSet = RunState.value("revealCodeSet")
+            revealCode = code
             encoded = try? encoder.encode(DevicePayload(v: 1, mode: "device", account: Constants.local_admin,
-                revealCode: code, codeSet: codeSet, expires: isoDate(expires),
+                revealCode: code, codeSet: RunState.value("revealCodeSet"), expires: isoDate(expires),
                 rotatesAt: RunState.value("rotatesAt"), verified: verified, host: computerName()))
         } else {
             encoded = try? encoder.encode(Payload(v: 1, account: Constants.local_admin, password: current, set: isoDate(created),
@@ -271,7 +273,7 @@ enum Escrow {
             let output = try config.configured ? pem(envelope(json, recipients: config.recipients), label: "CMS")
                                                : String(decoding: json, as: UTF8.self)
             SecretOutput.write(output)
-            if Reveal.deviceMode { HandOut.log(codeSet: codeSet ?? "-") }
+            if let code = revealCode { HandOut.log(code: code) }
             if staged != nil { Staging.noteExported() } else { Staging.noteEscrowRan() }
             exit(0)
         } catch {
@@ -304,15 +306,14 @@ enum HandOut {
         return chain.isEmpty ? "launchd" : chain.joined(separator: " < ")
     }
 
-    /// An MDM runs -escrow at every inventory: log each reader once per code. `codeSet`
-    /// (the code's date) tells one code from the next.
-    static func log(codeSet: String) {
+    /// An MDM runs -escrow at every inventory: log each reader once per code. Four
+    /// bytes of the code's hash tell one code from the next, and can't give it away.
+    static func log(code: String) {
         let who = reader
-        let known = RunState.arrayValue("codeHandedOut")   // [codeSet, reader, reader, …]
-        let readers = known.first == codeSet ? Array(known.dropFirst()) : []
-        guard !readers.contains(who) else { return }
-        laps_log.print("The reveal code for \(Constants.local_admin) was handed out by -escrow to \(who).", .info)
-        RunState.set(["codeHandedOut": [codeSet] + readers + [who]])
+        let id = SHA256.hash(data: Data(code.utf8)).prefix(4).map { String(format: "%02x", $0) }.joined()
+        RunState.once("\(id) \(who)", in: "codeHandedOut") {
+            laps_log.print("The reveal code for \(Constants.local_admin) was handed out by -escrow to \(who).", .info)
+        }
     }
 }
 

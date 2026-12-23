@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-11-10
- Updated:   2026-11-17
+ Updated:   2026-12-23
 
  Purpose:
      Non-secret state kept between runs in /var/db/macoslaps/state.plist:
@@ -17,6 +17,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-23   joshua    once(): something done a single time, even
+                        claude    by several runs at the same moment.
  4.0.0     2026-11-17   joshua    Moved from Reporting.swift, unchanged,
                         claude    with isoDate.
 ===============================================================================
@@ -95,6 +97,18 @@ enum RunState {
         }
         // The menu bar agent follows the deadline through a world-readable copy.
         if values["rotatesAt"] != nil || remove.contains("rotatesAt") { Reveal.publishDeadline() }
+    }
+
+    /// Runs `action` unless `entry` is already in the list `key`, then adds it (the last
+    /// 50 are kept). All under the lock, so runs at the same moment can't both do it.
+    /// `action` must not use RunState.
+    static func once(_ entry: String, in key: String, _ action: () -> Void) {
+        update { d in
+            let done = d[key] as? [String] ?? []
+            guard !done.contains(entry) else { return }
+            action()
+            d[key] = Array((done + [entry]).suffix(50))
+        }
     }
 
     // MARK: Last run
