@@ -12,7 +12,7 @@ The installer puts `macOSLAPS` on the `PATH` (`/etc/paths.d/laps` points into th
 | `-escrow` | Prints the password for an MDM inventory attribute: JSON, a CMS block when `EscrowCertificates` is set, or the reveal code in device mode. See [Escrow](retrieval/escrow.md). |
 | `-read` | The 3.x-style path: prints only the current password, for scripts on the Mac (XCreds, a macOS installer). Unlike `-escrow` it never counts as the MDM collecting a staged password. **Plain escrow only, when your MDM's profile sets `AllowRead`** (see [below](#plaintext-commands-are-opt-in)). |
 | `-status` | One line of JSON about the account, secureToken, FileVault, the stored password, escrow, admins and the last run. See [below](#status-fields). |
-| `-status -v` | The same as a readable checklist, with what to do about each problem. |
+| `-status -v` | The same as a readable checklist, with what to do about each problem. Before the first rotation it also tests `FirstPass`. A wrong one counts as a failed login, so run it by hand, not as an inventory script. |
 | `-reveal` | Device mode: asks for the reveal code (or reads it from a pipe), shows the password and starts the grace period. Add `-reason "<ticket>"` to record why. The code is never accepted on the command line. |
 | `-expireIn <time>` | The password changes after `<time>`: `4h`, `30m`, `2h30m`, or `0` for the next run. Use it after handing the password out. |
 | `-rotateNow` | Ends an active reveal or `-expireIn` grace period now. Any user can run it; the menu bar's **Done — Rotate Now** uses it. |

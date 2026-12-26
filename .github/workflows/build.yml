@@ -1,26 +1,70 @@
+#==============================================================================
+# macOSLAPS | CI | build.yml
+#==============================================================================
+# Version:   4.0.0
+# Author:    Joshua D. Miller, Claude
+# Created:   2026-11-12
+# Updated:   2026-12-23
+#
+# Purpose:
+#     Builds macOSLAPS on a GitHub-hosted Mac (no local Xcode needed),
+#     packages it, smoke-tests the pkgs on macOS 27 / 26 / 15 (Apple
+#     silicon and Intel; pull requests use 27 and 26 Intel, main, releases
+#     and a weekly run use all), upgrades over the previous release, runs
+#     macOSLAPS against a Samba AD domain over Tailscale (when the secrets
+#     are set), opens the CMS escrow on Windows, and attaches everything
+#     to a published release.
+#
+# Signing:
+#     Optional. With no secrets set, the build is ad-hoc signed and the
+#     pkg is unsigned (fine for community testing via `sudo installer
+#     -pkg`). Add these repository secrets to get Developer ID signed and
+#     notarized output:
+#      DEVID_APP_P12        base64 of the "Developer ID Application" .p12
+#      DEVID_INSTALLER_P12  base64 of the "Developer ID Installer" .p12
+#      P12_PASSWORD         password for both .p12 files
+#      ASC_KEY_ID           App Store Connect API key ID (for notarytool)
+#      ASC_ISSUER_ID        App Store Connect issuer ID
+#      ASC_KEY_P8           contents of the AuthKey_XXXX.p8 file
+#
+# Usage:
+#     To release: run this workflow on main with "release" ticked (Actions
+#     → Build & Test → Run workflow). The build is 4.0.0.<1000 + run
+#     number>; once every test passes, the release job creates that tag
+#     and the prerelease, with .github/release-notes/<version>.md and the
+#     signed, notarized pkgs. Publishing a release with your own tag still
+#     works.
+#==============================================================================
+# CHANGELOG
+#==============================================================================
+# Version   Date         Author    Description
+# -------   ----------   -------   --------------------------------------------
+# 4.0.0     2026-12-23   joshua    Project header and section style.
+#                        claude
+# 4.0.0     2026-12-22   joshua    Builds on Intel; a retried AD test gets its
+#                        claude    RODC back. Tests the passphrases and the
+#                                  Jamf extension attributes.
+# 4.0.0     2026-12-15   joshua    One mac-tests job instead of one per test.
+#                        claude
+# 4.0.0     2026-12-14   joshua    Status tests.
+#                        claude
+# 4.0.0     2026-12-01   joshua    Survives runner shortages
+#                        claude    (retry-runners.yml).
+# 4.0.0     2026-11-22   joshua    Publishes a release from a manual run.
+#                        claude
+# 4.0.0     2026-11-15   joshua    Real secureToken and FileVault test; AD
+#                        claude    stage 2 against a Samba domain over
+#                                  Tailscale.
+# 4.0.0     2026-11-12   joshua    New file.
+#                        claude
+#==============================================================================
 name: Build & Test
 
-# Builds macOSLAPS on a GitHub-hosted Mac (no local Xcode needed), packages it,
-# smoke-tests the pkgs on macOS 27 / 26 / 15 (Apple silicon and Intel; pull requests
-# use 27 and 26 Intel, main, releases and a weekly run use all), upgrades over the previous release,
-# runs macOSLAPS against a Samba AD domain over Tailscale (when the secrets are set),
-# opens the CMS escrow on Windows, and attaches everything to a published release.
-#
-# To release: run this workflow on main with "release" ticked (Actions → Build & Test →
-# Run workflow). The build is 4.0.0.<1000 + run number>; once every test passes, the
-# release job creates that tag and the prerelease, with .github/release-notes/<version>.md
-# and the signed, notarized pkgs. Publishing a release with your own tag still works.
-#
-# Signing is optional. With no secrets set, the build is ad-hoc signed and the pkg
-# is unsigned (fine for community testing via `sudo installer -pkg`). Add these
-# repository secrets to get Developer ID signed + notarized output:
-#   DEVID_APP_P12        base64 of the "Developer ID Application" .p12
-#   DEVID_INSTALLER_P12  base64 of the "Developer ID Installer" .p12
-#   P12_PASSWORD         password for both .p12 files
-#   ASC_KEY_ID           App Store Connect API key ID   (for notarytool)
-#   ASC_ISSUER_ID        App Store Connect issuer ID
-#   ASC_KEY_P8           contents of the AuthKey_XXXX.p8 file
-
+# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+### ------------ ###
+### | Triggers | ###
+### ------------ ###
+### When it runs.                                                           ###
 on:
   push:
     branches: [main]
@@ -53,13 +97,23 @@ on:
   schedule:
     - cron: '23 7 * * 1'
 
-# A new push to a pull request cancels that PR's older run, so superseded runs
-# don't hold the macOS runners. Pushes to main, tags and releases always finish.
+# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+### --------------------- ###
+### | One run at a time | ###
+### --------------------- ###
+### A new push to a pull request cancels that PR's older run, so superseded ###
+### runs don't hold the macOS runners. Pushes to main, tags and releases    ###
+### always finish.                                                          ###
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Read-only by default; only the release job can write (it attaches assets to a release).
+# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+### --------------- ###
+### | Permissions | ###
+### --------------- ###
+### Read-only by default; only the release job can write (it attaches       ###
+### assets to a release).                                                   ###
 permissions:
   contents: read
 
@@ -67,17 +121,28 @@ env:
   # macOS 13 minimum for 4.0 (12 has had no security updates since late 2024).
   MIN_MACOS: "13.0"
 
+# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+### -------- ###
+### | Jobs | ###
+### -------- ###
+### Unit tests and the build first, then the Macs, the AD domain and        ###
+### Windows, then the release.                                              ###
 jobs:
+  # ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+  ### ----------------------- ###
+  ### | Unit tests and lint | ###
+  ### ----------------------- ###
+  ### The Swift helpers without Xcode, the style and name checks, and the   ###
+  ### settings files.                                                       ###
   generator-tests:
-    # Apple silicon macOS 26 runners are often scarce. A re-run (by hand or by
-    # retry-runners.yml) moves this job to Intel, a separate pool.
-    runs-on: ${{ github.run_attempt == '1' && 'macos-26' || 'macos-26-intel' }}
+    # Intel: Apple silicon macOS 26 runners are often scarce, and these tests run on either.
+    runs-on: macos-26-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - name: Compile and run password generator tests
         run: |
-          swiftc -O macOSLAPS/Extensions/PasswordPolicy.swift Tests/GeneratorTests/main.swift -o generator-tests
+          swiftc -O macOSLAPS/Extensions/PasswordPolicy.swift macOSLAPS/Extensions/PassphraseWords.swift Tests/GeneratorTests/main.swift -o generator-tests
           ./generator-tests
       - name: Lint the example settings, LaunchDaemon plists and install scripts
         run: |
@@ -88,6 +153,8 @@ jobs:
             case "$f" in *.zsh) ;; *) head -1 "$f" | grep -q '^#!/bin/zsh' || continue ;; esac
             zsh -n "$f" || { echo "::error file=$f::zsh syntax"; exit 1; }
           done
+      - name: Jamf extension attributes report errors, never nothing
+        run: bash .github/scripts/jamf-ea-test.sh
       - name: Header and comment style
         run: bash .github/scripts/check-style.sh
       - name: Every setting is in the profile manifests and the example
@@ -145,15 +212,20 @@ jobs:
           swiftc macOSLAPS/Extensions/Shell.swift "macOSLAPS/Password Tools/ADDirectory.swift" Tests/ADDirectoryTests/main.swift -o ad-tests
           ./ad-tests
 
+  # ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+  ### --------- ###
+  ### | Build | ###
+  ### --------- ###
+  ### The universal app and its packages, signed and notarized when the     ###
+  ### secrets are set.                                                      ###
   build:
     # The Developer ID secrets can live in the "signing" environment (Settings →
     # Environments) with protection rules; repository secrets keep working too.
     # Pull requests from forks never receive secrets and produce unsigned test builds.
     environment: signing
-    # Apple silicon macOS 26 runners are often scarce. A re-run (by hand or by
-    # retry-runners.yml) moves this job to Intel, a separate pool. The binary is
+    # Intel: Apple silicon macOS 26 runners are often scarce. The binary is
     # universal (ARCHS below) either way.
-    runs-on: ${{ github.run_attempt == '1' && 'macos-26' || 'macos-26-intel' }}
+    runs-on: macos-26-intel
     timeout-minutes: 30
     outputs:
       pkg: ${{ steps.package.outputs.pkg }}
@@ -477,10 +549,15 @@ jobs:
         if: always()
         run: '[ -n "${KC:-}" ] && security delete-keychain "$KC" || true'
 
-  # Every Mac test, one runner per macOS. Apple silicon runners are scarce and
-  # GitHub drops a job it can't place within about 20 minutes, so fewer, longer
-  # jobs. Each script starts from a clean machine (reset-mac.sh); securetoken
-  # turns FileVault on, so it goes last. A failed script doesn't stop the rest.
+  # ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+  ### ------------- ###
+  ### | Mac tests | ###
+  ### ------------- ###
+  ### Every Mac test, one runner per macOS. Apple silicon runners are       ###
+  ### scarce and GitHub drops a job it can't place within about 20 minutes, ###
+  ### so fewer, longer jobs. Each script starts from a clean machine        ###
+  ### (reset-mac.sh); securetoken turns FileVault on, so it goes last. A    ###
+  ### failed script doesn't stop the rest.                                  ###
   mac-tests:
     needs: build
     strategy:
@@ -571,13 +648,18 @@ jobs:
         if: ${{ !cancelled() }}
         run: sudo bash .github/scripts/securetoken-test.sh "$PKG"
 
-  # AD stage 2: a Samba domain controller (Linux) and a Mac join an isolated
-  # Tailscale network for this run only (ephemeral devices tagged tag:ci, which
-  # may reach only each other), the Mac binds to the domain and macOSLAPS runs
-  # with Method AD against every ADSchema. Skipped without the TS_OAUTH_*
-  # secrets (forks). The two jobs run side by side: the DC waits until the Mac
-  # marks its computer object done, leaves the tailnet, or its job ends (a Mac
-  # that never got a runner ends the DC in a minute; retry-runners.yml re-runs).
+  # ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+  ### --------------------------------- ###
+  ### | AD stage 2: domain controller | ###
+  ### --------------------------------- ###
+  ### A Samba domain controller (Linux) and a Mac join an                   ###
+  ### isolated Tailscale network for this run only (ephemeral devices       ###
+  ### tagged tag:ci, which may reach only each other), the Mac binds to the ###
+  ### domain and macOSLAPS runs with Method AD against every ADSchema.      ###
+  ### Skipped without the TS_OAUTH_* secrets (forks). The two jobs run side ###
+  ### by side: the DC waits until the Mac marks its computer object done,   ###
+  ### leaves the tailnet, or its job ends (a Mac that never got a runner    ###
+  ### ends the DC in a minute; retry-runners.yml re-runs).                  ###
   ad-dc:
     needs: build
     runs-on: ubuntu-24.04
@@ -613,8 +695,8 @@ jobs:
           export DC_HOST_IP=$(tailscale ip -4) DC_HOSTNAME=dc1
           echo "DC Tailscale address: $DC_HOST_IP"
           sudo -E bash .github/scripts/samba/provision-dc.sh
-          echo "Listening on the Tailscale address:"
-          sudo ss -ltnu | grep -F "$DC_HOST_IP" | awk '{print "  " $1, $5}' | sort -u
+          echo "DNS listening (the Mac needs UDP):"
+          sudo ss -ltnu | awk '$5 ~ /:53$/ {print "  " $1, $5}' | sort -u
           # A second name for this DC, listed after dc1 in DNS, on its Tailscale
           # IPv6 address only. For one test the Mac blocks IPv4 LDAP to dc1, so
           # macOS can't follow the RODC's referral and only macOSLAPS's fallback
@@ -633,8 +715,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: sudo -E bash .github/scripts/samba/wait-for-mac.sh
 
-  # A read-only DC next to the writable one, joined over Tailscale. The Mac points
-  # its binding and PreferredDC at it; it stays up until the Mac has left.
+  # ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+  ### ---------------------------- ###
+  ### | AD stage 2: read-only DC | ###
+  ### ---------------------------- ###
+  ### A read-only DC next to the writable one, joined over Tailscale. The   ###
+  ### Mac points its binding and PreferredDC at it; it stays up until the   ###
+  ### Mac has left.                                                         ###
   ad-rodc:
     needs: build
     runs-on: ubuntu-24.04
@@ -685,7 +772,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # The Mac's result is reported by ad-dc; this only waits for it to leave.
           present() { tailscale status --json | python3 -c 'import json,sys
           d=json.load(sys.stdin); h=sys.argv[1]
           sys.exit(0 if any(p.get("HostName")==h for p in (d.get("Peer") or {}).values()) else 1)' "$1"; }
@@ -694,25 +780,36 @@ jobs:
           base=$(echo laps.test | sed 's/^/DC=/; s/\./,DC=/g')
           sync() { sudo samba-tool drs replicate rodc1.laps.test dc1.laps.test "$base" --local \
                      -U Administrator --password="$ADMINPASS" >/dev/null 2>&1 || true; }
-          # Also stop once ad-mac has ended (cancelled, failed, never given a runner).
-          mac_done() { gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
-            --jq '.jobs[] | select(.name == "ad-mac") | .status' 2>/dev/null | grep -qx completed; }
-          seen=0; gone=0
+          # ad-mac's conclusion once it has ended (success, failure, cancelled), else "".
+          mac_result() { gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+            --jq '.jobs[] | select(.name == "ad-mac") | .conclusion // empty' 2>/dev/null | grep -xE '[a-z_]+' || true; }
+          seen=0; gone=0; result=""
           for i in $(seq 1 300); do
             [ $((i % 3)) -eq 1 ] && sync
-            if [ $((i % 6)) -eq 0 ] && mac_done; then
-              # Fail when the Mac never came, so a re-run of failed jobs brings this
-              # RODC back with the Mac (a re-run skips jobs that succeeded).
-              [ "$seen" -eq 1 ] || { echo "::error::ad-mac ended before the Mac joined"; exit 1; }
-              break
-            fi
+            [ $((i % 6)) -eq 0 ] && result=$(mac_result)
+            [ -n "$result" ] && break
             if present "$TS_MAC"; then seen=1; gone=0
             elif [ "$seen" -eq 1 ]; then gone=$((gone + 1)); [ "$gone" -ge 12 ] && break
             fi
             sleep 10
           done
-          echo "The Mac has left (or the wait ended); stopping the RODC."
+          # The Mac can leave the tailnet a little before its job ends.
+          for i in $(seq 1 12); do
+            [ -n "$result" ] && break
+            sleep 10; result=$(mac_result)
+          done
+          # Fail with ad-mac: a re-run of failed jobs skips the ones that succeeded, and
+          # the Mac would then wait for an RODC that never comes.
+          case "$result" in
+            success|"") echo "The Mac has left (or the wait ended); stopping the RODC." ;;
+            *) echo "::error::ad-mac ended: $result (see that job)"; exit 1 ;;
+          esac
 
+  # ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+  ### ----------------------- ###
+  ### | AD stage 2: the Mac | ###
+  ### ----------------------- ###
+  ### Binds to the domain and runs macOSLAPS with Method AD.                ###
   ad-mac:
     needs: build
     # Apple silicon macOS 26 runners are often scarce. A re-run (by hand or by
@@ -794,7 +891,11 @@ jobs:
         if: env.HAS_TS == 'true'
         run: sudo -E bash .github/scripts/ad-mac-test.sh "artifact/dist/${{ needs.build.outputs.pkg }}"
 
-  # The CMS escrow must open with the tool Windows admins already have.
+  # ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+  ### ----------- ###
+  ### | Windows | ###
+  ### ----------- ###
+  ### The CMS escrow must open with the tool Windows admins already have.   ###
   windows-decrypt:
     needs: mac-tests
     runs-on: windows-latest
@@ -812,6 +913,11 @@ jobs:
         shell: powershell
         run: ./.github/scripts/windows-decrypt.ps1
 
+  # ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+  ### ----------- ###
+  ### | Release | ###
+  ### ----------- ###
+  ### Attaches the notes and packages to the GitHub release.                ###
   release:
     # Every test job: a release is published only when all of them passed.
     needs: [generator-tests, build, mac-tests, windows-decrypt, ad-dc, ad-rodc, ad-mac]

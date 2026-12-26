@@ -1,11 +1,38 @@
-/* ==========================================================================
-   macOSLAPS docs: the look of joshua-d-miller.com
-   Colors, type, radii and focus styles come from the blog's
-   assets/css/site.css (joshua-d-miller.github.io), so the docs read as part
-   of the same site. Every text/background pair meets WCAG 2.2 AA (4.5:1)
-   in both themes. If the blog's colors change, change them here too.
-   ========================================================================== */
+/*
+===============================================================================
+ macOSLAPS | Docs | stylesheets/extra.css
+===============================================================================
+ Version:   4.0.0
+ Author:    Joshua D. Miller, Claude
+ Created:   2026-11-12
+ Updated:   2026-12-23
 
+ Purpose:
+     The look of joshua-d-miller.com. Colors, type, radii and focus
+     styles come from the blog's assets/css/site.css
+     (joshua-d-miller.github.io), so the docs read as part of the same
+     site. Every text/background pair meets WCAG 2.2 AA (4.5:1) in both
+     themes. If the blog's colors change, change them here too.
+===============================================================================
+ CHANGELOG
+===============================================================================
+ Version   Date         Author    Description
+ -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-23   joshua    Project header and section style.
+                        claude
+ 4.0.0     2026-12-22   joshua    The profile builder's form.
+                        claude
+ 4.0.0     2026-11-14   joshua    Matches the redesigned joshua-d-miller.com.
+                        claude
+ 4.0.0     2026-11-12   joshua    New file.
+                        claude
+===============================================================================
+*/
+
+/* ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: */
+/* ------------------ */
+/* | Type and radii | */
+/* ------------------ */
 :root {
   --site-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --site-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
@@ -14,7 +41,11 @@
   --md-code-font-family: var(--site-mono);
 }
 
-/* Light (the blog's :root) */
+/* ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: */
+/* --------------- */
+/* | Light theme | */
+/* --------------- */
+/* The blog's :root.                                                         */
 [data-md-color-scheme="default"] {
   --site-bg: #f7f7f5;
   --site-surface: #ffffff;
@@ -29,7 +60,11 @@
   --site-shadow: 0 1px 2px rgb(16 24 40 / 6%), 0 1px 3px rgb(16 24 40 / 8%);
 }
 
-/* Dark (the blog's dark values) */
+/* ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: */
+/* -------------- */
+/* | Dark theme | */
+/* -------------- */
+/* The blog's dark values.                                                   */
 [data-md-color-scheme="slate"] {
   --site-bg: #0e1116;
   --site-surface: #161b22;
@@ -44,6 +79,11 @@
   --site-shadow: none;
 }
 
+/* ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: */
+/* ------------------------ */
+/* | Zensical's variables | */
+/* ------------------------ */
+/* Point the theme's own colors at the ones above.                           */
 [data-md-color-scheme="default"],
 [data-md-color-scheme="slate"] {
   --md-default-bg-color: var(--site-bg);
@@ -63,6 +103,10 @@
   --md-typeset-table-color: var(--site-border);
 }
 
+/* ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: */
+/* ------------- */
+/* | Body text | */
+/* ------------- */
 body {
   -webkit-font-smoothing: antialiased;
 }
@@ -72,7 +116,11 @@ body {
   line-height: 1.65;
 }
 
-/* ---------- Header: no colored bar, like the blog ---------- */
+/* ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: */
+/* ---------- */
+/* | Header | */
+/* ---------- */
+/* No colored bar, like the blog.                                            */
 .md-header {
   background-color: var(--site-bg);
   color: var(--site-text);
@@ -91,7 +139,11 @@ body {
   border-radius: 8px;
 }
 
-/* ---------- Sidebar navigation like the blog's ---------- */
+/* ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: */
+/* ----------- */
+/* | Sidebar | */
+/* ----------- */
+/* Navigation like the blog's.                                               */
 .md-nav__item a.md-nav__link {
   border-radius: 8px;
   padding: 0.2rem 0.6rem;
@@ -129,7 +181,10 @@ body {
   text-decoration: underline;
 }
 
-/* ---------- Content ---------- */
+/* ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: */
+/* ----------- */
+/* | Content | */
+/* ----------- */
 .md-typeset {
   color: var(--site-text);
 }
@@ -160,8 +215,12 @@ body {
   border-radius: 4px;
 }
 
-/* Cards: tables, code, admonitions and screenshots sit on white surfaces
-   with the blog's border and radius. */
+/* ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: */
+/* --------- */
+/* | Cards | */
+/* --------- */
+/* Tables, code, admonitions and screenshots sit on white surfaces with the  */
+/* blog's border and radius.                                                 */
 .md-typeset table:not([class]) {
   background: var(--site-surface);
   border: 1px solid var(--site-border);
@@ -203,7 +262,11 @@ body {
   background: var(--site-surface);
 }
 
-/* The search box like the blog's: a bordered field on the page color. */
+/* ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: */
+/* ---------- */
+/* | Search | */
+/* ---------- */
+/* Like the blog's: a bordered field on the page color.                      */
 .md-search__form {
   background: var(--site-surface);
   border: 1px solid var(--site-border);
@@ -216,6 +279,10 @@ body {
   color: var(--site-muted);
 }
 
+/* ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: */
+/* ---------- */
+/* | Footer | */
+/* ---------- */
 .md-footer,
 .md-footer-meta {
   background: var(--site-bg);
@@ -225,4 +292,87 @@ body {
 .md-footer a,
 .md-footer-meta a {
   color: var(--site-text);
+}
+
+/* ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: */
+/* ------------------- */
+/* | Profile builder | */
+/* ------------------- */
+/* The form on docs/profile-builder.md.                                      */
+#pb-form fieldset,
+.pb-setting {
+  min-width: 0;
+  margin: 0 0 1rem;
+  padding: 0.8rem 1rem;
+  background: var(--site-surface);
+  border: 1px solid var(--site-border);
+  border-radius: var(--site-radius);
+}
+#pb-form legend,
+.pb-name {
+  font-weight: 650;
+}
+#pb-form fieldset label {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  margin: 0.4rem 0;
+}
+#pb-form input,
+#pb-form select,
+#pb-form textarea {
+  max-width: 100%;
+  padding: 0.3rem 0.5rem;
+  font: inherit;
+  color: var(--site-text);
+  background: var(--site-bg);
+  border: 1px solid var(--site-muted);
+  border-radius: 6px;
+}
+#pb-form textarea {
+  width: 100%;
+  font-family: var(--site-mono);
+  font-size: 0.7rem;
+}
+#pb-form [type="checkbox"] {
+  justify-self: start;
+}
+#pb-form [type="number"] {
+  width: 6rem;
+}
+.pb-setting {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.5rem 1rem;
+  align-items: start;
+}
+.pb-setting > :nth-child(n + 3) {
+  grid-column: 1 / -1;
+}
+.pb-setting > input[type="text"],
+.pb-setting > select {
+  justify-self: start;
+}
+.md-typeset .pb-setting .md-button {
+  padding: 0.1rem 0.6rem;
+}
+.pb-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+.md-typeset .pb-hint {
+  margin: 0;
+  color: var(--site-muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+#pb-form [data-pb="notes"]:empty {
+  display: none;
+}
+.md-typeset .pb-error {
+  font-weight: 650;
+}
+#pb-form [hidden] {
+  display: none;
 }

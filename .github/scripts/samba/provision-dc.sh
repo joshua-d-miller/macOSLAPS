@@ -30,12 +30,12 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-11-14   joshua    DC_HOSTNAME, DC_HOST_IP and DC_INTERFACES
+                        claude    for stage 2 over Tailscale; listen on all
+                                  addresses then.
  4.0.0     2026-11-11   joshua    New file.
                         claude
                                   New header and section style.
-                        joshua    DC_HOSTNAME, DC_HOST_IP and DC_INTERFACES
-                        claude    for stage 2 over Tailscale; listen on all
-                                  addresses then.
 ===============================================================================
 HEADER
 # ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #

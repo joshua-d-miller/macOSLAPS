@@ -6,7 +6,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-11-08
- Updated:   2026-12-14
+ Updated:   2026-12-23
 
  Purpose:
      macOSLAPS smoke test for GitHub-hosted macOS runners. Exercises the
@@ -24,6 +24,11 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-23   joshua    Collections at the same moment get one
+                        claude    reveal code and one log line.
+ 4.0.0     2026-12-22   joshua    Passphrases, FirstPass tested by -status
+                        claude    -v, who collected the reveal code;
+                                  AdminGroupPolicy report by default.
  4.0.0     2026-12-14   joshua    deadline.plist (the menu bar) only in
                         claude    device mode; -status -v keeps its marks
                                   now that the app shares its checks;
@@ -176,7 +181,7 @@ TOKEN=$(sysadminctl -secureTokenStatus "$ACCT" 2>&1)
 echo "$TOKEN"
 if echo "$TOKEN" | grep -q ENABLED; then HAS_TOKEN=1; else HAS_TOKEN=0; fi
 defaults write "$DOMAIN" LocalAdminAccount -string "$ACCT"
-# The runner's own admins (e.g. runner) stay admin: AdminGroupPolicy auto removes the rest.
+# The runner's own admins (e.g. runner) stay admin when a test sets AdminGroupPolicy auto.
 read -r -a RUNNER_ADMINS <<< "$(dscl . -read /Groups/admin GroupMembership | cut -d: -f2)"
 defaults write "$DOMAIN" ApprovedAdmins -array "${RUNNER_ADMINS[@]}"
 echo "Approved for CI: ${RUNNER_ADMINS[*]}"
@@ -230,6 +235,12 @@ check_pw() {
 ### | First rotation (FirstPass from preferences) | ###
 ### ----------------------------------------------- ###
 echo "::group::First rotation (FirstPass from preferences)"
+# Before the first rotation, -status -v tests FirstPass; plain -status never does.
+"$LAPS" -status -v 2>/dev/null | grep -q "✅ FirstPass is $ACCT's current password" && pass "-status -v: FirstPass works" || fail "-status -v does not confirm a working FirstPass"
+defaults write "$DOMAIN" FirstPass -string 'Not-The-Password'
+"$LAPS" -status -v 2>/dev/null | grep -Eq "(❌|⚠️ ) FirstPass is (not )?$ACCT's current password" && pass "-status -v: a wrong FirstPass is reported" || fail "-status -v misses a wrong FirstPass"
+"$LAPS" -status | grep -q firstPassWorks && fail "plain -status tested FirstPass" || pass "plain -status never tests FirstPass"
+defaults write "$DOMAIN" FirstPass -string "$FIRST"
 "$LAPS" -resetPassword && pass "first rotation exited 0" || fail "first rotation failed"
 PW1=$(get_pw) || fail "-getPassword failed after first rotation"
 check_pw "${PW1:-}" "rotation 1"
@@ -739,10 +750,10 @@ defaults delete "$DOMAIN" InventoryHook; defaults delete "$DOMAIN" InventoryHook
 echo "::endgroup::"
 
 # ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
-### -------------------------- ###
-### | PasswordStyle readable | ###
-### -------------------------- ###
-echo "::group::PasswordStyle readable"
+### --------------------------- ###
+### | Readable and passphrase | ###
+### --------------------------- ###
+echo "::group::PasswordStyle readable and passphrase"
 defaults write "$DOMAIN" PasswordStyle -string readable
 "$LAPS" -resetPassword >/dev/null 2>&1 || fail "readable rotation failed"
 RP=$(get_pw)
@@ -750,17 +761,23 @@ echo "sample: ${RP:0:4}-****"
 re='^[A-HJ-NP-Za-km-np-z2-9]{4}(-[A-HJ-NP-Za-km-np-z2-9]{4}){3}$'
 [[ "$RP" =~ $re ]] && pass "readable password is 4x4 groups without look-alikes or symbols" || fail "readable password format: length ${#RP}"
 dscl . -authonly "$ACCT" "$RP" >/dev/null 2>&1 && pass "readable password authenticates" || fail "readable password does not authenticate"
+defaults write "$DOMAIN" PasswordStyle -string passphrase
+"$LAPS" -resetPassword >/dev/null 2>&1 || fail "passphrase rotation failed"
+PP=$(get_pw)
+re='^([A-Z][a-z]{2,8}-){5}[0-9]{2}$'
+[[ "$PP" =~ $re ]] && pass "passphrase is five words and a number" || fail "passphrase format: length ${#PP}"
+dscl . -authonly "$ACCT" "$PP" >/dev/null 2>&1 && pass "passphrase authenticates" || fail "passphrase does not authenticate"
 defaults delete "$DOMAIN" PasswordStyle
 echo "::endgroup::"
 
 # ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
-### ----------------------------------------------------- ###
+### ------------------------------------------------------- ###
 ### | -read, -getPassword, -newPassword, -currentPassword | ###
-### ----------------------------------------------------- ###
-### The plaintext commands need AllowRead / AllowNewPassword from a real   ###
-### configuration profile, which CI can't install: checked here are that  ###
-### they are off, that local keys are ignored, and that certificates and   ###
-### device mode refuse them for their own reason.                          ###
+### ------------------------------------------------------- ###
+### The plaintext commands need AllowRead / AllowNewPassword from a real    ###
+### configuration profile, which CI can't install: checked here are that    ###
+### they are off, that local keys are ignored, and that certificates and    ###
+### device mode refuse them for their own reason.                           ###
 echo "::group::-read, -getPassword, -newPassword, -currentPassword"
 LOGF="/Library/Application Support/macOSLAPS/Logs/macOSLAPS.log"
 CUR=$(get_pw)
@@ -835,6 +852,11 @@ E=$("$LAPS" -escrow 2>/dev/null)
 CODE=$(jget "$E" revealCode)
 python3 -c 'import json,sys; d=json.loads(sys.argv[1]); assert d["mode"]=="device" and "password" not in d and "pending" not in d, d' "$E" \
     && [[ "$CODE" =~ ^[A-HJKMNP-Z2-9]{4}(-[A-HJKMNP-Z2-9]{4}){3}$ ]] && pass "-escrow prints a reveal code, no password" || fail "device-mode -escrow: $E"
+LOGF="/Library/Application Support/macOSLAPS/Logs/macOSLAPS.log"
+E=$("$LAPS" -escrow 2>/dev/null)
+[ "$(grep -c "The reveal code for $ACCT was handed out by -escrow to /.*bash" "$LOGF")" -eq 1 ] && pass "the log names who collected the reveal code, once" || fail "reveal code log lines: $(grep "handed out" "$LOGF")"
+grep -qF "$CODE" "$LOGF" && fail "the reveal code is in the log" || pass "the reveal code is never in the log"
+grep -q "password for .* handed out" "$LOGF" && fail "escrow mode logs collections" || pass "escrow mode logs no collections"
 "$LAPS" -getPassword >/dev/null 2>&1 && fail "-getPassword works in device mode" || pass "-getPassword refused in device mode"
 rev AAAA-BBBB-CCCC-DDDD "$LAPS" >/dev/null 2>&1 && fail "a wrong code revealed the password" || pass "wrong code refused"
 [ "$(jget "$("$LAPS" -status)" revealFailures)" = "1" ] && pass "-status counts the wrong code" || fail "revealFailures: $("$LAPS" -status)"
@@ -854,10 +876,35 @@ R1=$(jget "$("$LAPS" -status)" rotatesAt); sleep 2
     && pass "the same code reveals again (to elevate again) without extending the deadline" || fail "second reveal with the same code"
 "$LAPS" -expireIn 0 >/dev/null 2>&1
 "$LAPS" >/dev/null 2>&1
+# The first collection of a new code is logged, a repeat by the same reader isn't.
+handed() { grep -c "The reveal code for $ACCT was handed out" "$LOGF"; }
+H0=$(handed); E=$("$LAPS" -escrow 2>/dev/null); H1=$(handed); E=$("$LAPS" -escrow 2>/dev/null); H2=$(handed)
+[ "$H1" -eq $((H0 + 1)) ] && [ "$H2" -eq "$H1" ] && pass "a new code is logged again, once" || fail "reveal code log lines after the rotation: $H0, $H1, $H2"
+/bin/zsh -c 'for i in {1..8}; do "$1" -escrow >/dev/null 2>&1 & done; wait' _ "$LAPS"
+[ "$(handed)" -eq $((H2 + 1)) ] && pass "eight collections at the same moment are logged once" || fail "reveal code log lines after eight collections at once: $(handed), expected $((H2 + 1))"
 CODE3=$(code_now); AFTER=$(reveal_pw "$CODE3")
 [ -n "$AFTER" ] && [ "$AFTER" != "$BEFORE" ] && dscl . -authonly "$ACCT" "$AFTER" >/dev/null 2>&1 && pass "passed deadline: the next run rotated" || fail "no rotation after the deadline"
 [ "$CODE3" != "$CODE" ] && ! rev "$CODE" "$LAPS" >/dev/null 2>&1 && pass "the rotation issued a new code; the old one no longer works" || fail "old code after the rotation"
 dscl . -authonly "$ACCT" "$BEFORE" >/dev/null 2>&1 && fail "the revealed password still works after the deadline" || pass "the revealed password stopped working"
+# With no code yet, collections at the same moment must agree on the first one:
+# a code that another replaced would leave the MDM with one that doesn't work.
+security delete-generic-password -s com.joshua-d-miller.macoslaps.reveal /Library/Keychains/System.keychain >/dev/null 2>&1 || fail "removing the reveal code"
+# The test holds the lock until all eight are waiting for it, so they do overlap.
+FIRST=$(python3 - "$LAPS" <<'PY'
+import fcntl, json, subprocess as sp, sys, time
+lock = open("/var/db/macoslaps/.reveal.lock", "a")
+fcntl.flock(lock, fcntl.LOCK_EX)
+runs = [sp.Popen([sys.argv[1], "-escrow"], stdout=sp.PIPE, stderr=sp.DEVNULL, text=True) for _ in range(8)]
+time.sleep(10)
+waiting = sum(r.poll() is None for r in runs)
+early = sp.run(["security", "find-generic-password", "-s", "com.joshua-d-miller.macoslaps.reveal",
+                "/Library/Keychains/System.keychain"], stdout=sp.DEVNULL, stderr=sp.DEVNULL).returncode == 0
+fcntl.flock(lock, fcntl.LOCK_UN)
+codes = {json.loads(r.communicate(timeout=60)[0]).get("revealCode") for r in runs}
+print(codes.pop() if waiting == 8 and not early and len(codes) == 1 else f"{waiting} waited, code made early: {early}, {len(codes)} different codes")
+PY
+)
+[ -n "$FIRST" ] && [ "$FIRST" = "$(code_now)" ] && pass "eight collections with no code yet all get the same, working code" || fail "first code: $(sed -E 's/^[A-Z0-9-]+$/not the current code/' <<< "$FIRST")"
 "$LAPS" -expireIn 0 >/dev/null 2>&1; "$LAPS" >/dev/null 2>&1   # clear the deadline the last reveal set
 # The wait starts at the fifth wrong code, somewhere between T0 and T1. Checking
 # against these (not against when -status runs) holds however slow the runner is.
@@ -994,9 +1041,9 @@ echo "::endgroup::"
 ### -------------------------- ###
 ### | Admin group protection | ###
 ### -------------------------- ###
-### Only the managed admin, root and ApprovedAdmins may stay admin. auto    ###
-### removes the rest unless an elevation tool is installed; nothing is      ###
-### removed without a verified password for the managed admin.              ###
+### Other admins are only listed by default. auto removes them unless an    ###
+### elevation tool is installed; nothing is removed without a verified      ###
+### password for the managed admin.                                         ###
 echo "::group::Admin group protection"
 EXTRA=lapsextra
 sysadminctl -addUser "$EXTRA" -fullName "LAPS Extra" -password 'Extra-Pass-1357' -admin >/dev/null 2>&1
@@ -1008,10 +1055,10 @@ case "$MDMLIST" in
 esac
 [ "$(jget "$("$LAPS" -status)" localAdminIsMDMAccount)" = "False" ] && pass "the managed admin is not reported as MDM-created" || fail "localAdminIsMDMAccount: $("$LAPS" -status)"
 is_admin "$EXTRA" || fail "could not create the extra admin"
-# report: listed, not removed
-defaults write "$DOMAIN" AdminGroupPolicy -string report
+# Not set: report, so listed and not removed
+defaults delete "$DOMAIN" AdminGroupPolicy >/dev/null 2>&1
 "$LAPS" >/dev/null 2>&1
-is_admin "$EXTRA" && pass "report: unapproved admin kept" || fail "report removed an admin"
+is_admin "$EXTRA" && pass "report is the default: unapproved admin kept" || fail "report removed an admin"
 "$LAPS" -status | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["unapprovedAdmins"]==["lapsextra"] and d["adminGroupPolicy"]=="report", d' \
     && pass "-status lists the unapproved admin" || fail "-status unapprovedAdmins: $("$LAPS" -status)"
 # Elevation tools count only when properly signed: not an empty folder, and not

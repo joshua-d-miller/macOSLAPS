@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-11-10
- Updated:   2026-12-14
+ Updated:   2026-12-22
 
  Purpose:
      -status prints one line of JSON for an MDM inventory attribute or
@@ -16,6 +16,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-22   joshua    -status -v tests FirstPass before the
+                        claude    first rotation.
  4.0.0     2026-12-14   joshua    StatusReport, the JSON and the -status -v
                         claude    checks moved to StatusChecks.swift (shared
                                   with the app window, unit tested);
@@ -59,7 +61,9 @@ enum Status {
         return receipt ?? (try? FileManager.default.attributesOfItem(atPath: Bundle.main.bundlePath))?[.creationDate] as? Date
     }
 
-    static func collect() -> StatusReport {
+    /// testFirstPass: -status -v only. A wrong password counts as a failed login, so an
+    /// inventory's -status must never try it.
+    static func collect(testFirstPass: Bool = false) -> StatusReport {
         let prefs = PreferenceStore.shared
         let account = Constants.local_admin
         var record : ODRecord? = nil
@@ -105,6 +109,11 @@ enum Status {
             // Otherwise unknown: checking FirstPass against the account on every inventory
             // could add failed logins toward a lockout policy.
         }
+        var firstPassWorks: Bool? = nil
+        if testFirstPass, password == nil, !configuredFirstPass.isEmpty, let rec = record {
+            firstPassWorks = LocalTools.rejects(rec, configuredFirstPass).map { !$0 }
+            if firstPassWorks == nil { laps_log.print("Open Directory could not check FirstPass (\(LocalTools.uncheckedError.map(describe) ?? "no error")).", .warn) }
+        }
         let expires = password == nil ? nil : Constants.dateFormatter.string(from: LocalTools.get_expiration_date())
         let staged = Staging.pending()
         let recipientConfig = Escrow.recipientConfig()
@@ -127,6 +136,7 @@ enum Status {
             passwordStored: password != nil,
             passwordVerifies: verifies,
             passwordIsFirstPass: isFirstPass,
+            firstPassWorks: firstPassWorks,
             lastRotation: isoDate(created),
             expires: isoDate(expires),
             escrow: recipientConfig.unusable ? "error" : (recipientConfig.configured ? "cms" : "plaintext"),
@@ -170,7 +180,7 @@ enum Status {
     }
 
     static func run(verbose: Bool) -> Never {
-        let report = collect()
+        let report = collect(testFirstPass: verbose)
         if !verbose {
             print(StatusChecks.json(report))
             exit(0)

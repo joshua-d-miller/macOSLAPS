@@ -5,7 +5,8 @@
 ===============================================================================
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
- Updated:   2026-11-11
+ Created:   2026-11-11
+ Updated:   2026-12-22
 
  Purpose:
      Jamf Pro extension attribute (String) with one line of macOSLAPS 4.0
@@ -18,6 +19,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-22   joshua    An error instead of an empty result.
+                        claude
  4.0.0     2026-11-11   joshua    New file for macOSLAPS 4.0.
                         claude
                                   Finds the app in /Applications, falling back
@@ -45,5 +48,7 @@ then
     /bin/echo "<result>Not Installed</result>"
     exit 0
 fi
-/usr/bin/printf '%s\n' "<result>$("$LAPS" -status 2>/dev/null)</result>"
+OUT=$("$LAPS" -status 2>/dev/null)
+[[ -n "$OUT" ]] || OUT='{"v":1,"status":"error","error":"macOSLAPS -status printed nothing"}'
+/usr/bin/printf '%s\n' "<result>$OUT</result>"
 exit 0

@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-12-14
- Updated:   2026-12-14
+ Updated:   2026-12-23
 
  Purpose:
      Unit tests for StatusChecks (macOSLAPS/Extensions/StatusChecks.swift):
@@ -23,6 +23,10 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-23   joshua    The advice on other admins names the
+                        claude    AdminGroupPolicy value that removes them.
+ 4.0.0     2026-12-22   joshua    firstPassWorks; other admins only warn when
+                        claude    they are not going to be removed.
  4.0.0     2026-12-14   joshua    New file.
                         claude
 ===============================================================================
@@ -104,6 +108,19 @@ let freshNoAccount = report(["accountExists": false, "accountIsAdmin": NSNull(),
                              "passwordVerifies": NSNull(), "lastResult": NSNull(), "lastRun": NSNull()])
 expect(verdict(freshNoAccount) == .settingUp, "before the first run, a missing account is still setting up")
 
+// FirstPass is tested before the first rotation (-status -v only).
+func firstPassLine(_ changes: [String: Any]) -> StatusChecks.Check? {
+    StatusChecks.checks(report(["passwordStored": false, "passwordVerifies": NSNull()].merging(changes) { $1 }))
+        .first { $0.text.hasPrefix("FirstPass") }
+}
+expect(firstPassLine([:]) == nil, "FirstPass not tested: no line")
+expect(firstPassLine(["firstPassWorks": true])?.kind == .pass, "a FirstPass that works passes")
+let wrongFirstPass = firstPassLine(["firstPassWorks": false])
+expect(wrongFirstPass?.kind == .fail && wrongFirstPass?.fix != nil, "a wrong FirstPass fails and says what to do")
+expect(firstPassLine(["firstPassWorks": false, "secureToken": false])?.kind == .warn,
+       "a wrong FirstPass without a secureToken only warns (the first rotation resets the password)")
+expect(!StatusChecks.json(h).contains("firstPassWorks"), "plain -status has no firstPassWorks key")
+
 // 4. Once a run has finished, the same failure needs IT.
 let firstRunFailed = report(["passwordStored": false, "passwordVerifies": NSNull(), "lastResult": "failed",
                              "lastMessage": "No secureToken password"])
@@ -117,7 +134,18 @@ expect(verdict(report(["externalChange": iso(days: -1)])) == .needsIT, "changed 
 expect(verdict(report(["escrow": "error"])) == .needsIT, "unusable escrow certificates: needs IT")
 expect(verdict(report(["escrowCertificatesExpire": iso(days: -2)])) == .needsIT, "expired escrow certificate: needs IT")
 expect(verdict(report(["escrowCertificatesExpire": iso(days: -2.0 / 24)])) == .needsIT, "certificate expired 2 hours ago: needs IT, not \"expires in 0 days\"")
-expect(verdict(report(["unapprovedAdmins": ["eve"]])) == .needsIT, "admins not in ApprovedAdmins: needs IT")
+for policy in ["auto", "enforce"] {
+    expect(verdict(report(["unapprovedAdmins": ["eve"], "adminGroupPolicy": policy])) == .needsIT, "\(policy): admins about to be removed: needs IT")
+}
+let listed = report(["unapprovedAdmins": ["eve"]])
+expect(verdict(listed) == .protected && StatusChecks.checks(listed).contains { $0.kind == .warn && $0.text.contains("eve") },
+       "report (the default): other admins are a warning, not a problem")
+let elevated = report(["unapprovedAdmins": ["eve"], "adminGroupPolicy": "auto", "elevationTool": "SAP Privileges"])
+expect(verdict(elevated) == .protected, "auto with an elevation tool: other admins are a warning")
+let advice = { (r: StatusReport) in StatusChecks.checks(r).filter { $0.text.contains("AdminGroupPolicy to") }.map { $0.text }.joined() }
+expect(advice(listed).contains("to auto"), "report: says auto removes them")
+expect(advice(report(["unapprovedAdmins": ["eve"], "elevationTool": "SAP Privileges"])).contains("to enforce"),
+       "report with an elevation tool: says enforce, since auto wouldn't remove them")
 expect(verdict(report(["passwordIsFirstPass": true])) == .needsIT, "still on FirstPass: needs IT")
 
 // 6. Warnings and unknowns alone don't alarm the user.

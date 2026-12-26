@@ -1,9 +1,34 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
-# CodeRabbit's pull request reviews (free for public repositories). It
-# reviews each pull request on its own; comment "@coderabbitai review" to ask
-# again after more pushes.
+#==============================================================================
+# macOSLAPS | CI | .coderabbit.yaml
+#==============================================================================
+# Version:   4.0.0
+# Author:    Joshua D. Miller, Claude
+# Created:   2026-11-23
+# Updated:   2026-12-23
+#
+# Purpose:
+#     CodeRabbit's pull request reviews (free for public repositories). It
+#     reviews each pull request on its own; comment "@coderabbitai review"
+#     to ask again after more pushes.
+#==============================================================================
+# CHANGELOG
+#==============================================================================
+# Version   Date         Author    Description
+# -------   ----------   -------   --------------------------------------------
+# 4.0.0     2026-12-23   joshua    Project header and section style.
+#                        claude
+# 4.0.0     2026-11-23   joshua    New file.
+#                        claude
+#==============================================================================
 language: en-US
 tone_instructions: 'Be brief and concrete. Lead with security and correctness problems, then real inefficiencies. Skip pure style.'
+
+# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+### ----------- ###
+### | Reviews | ###
+### ----------- ###
+### What it reviews, and what to look for in each folder.                   ###
 reviews:
   profile: chill # fewer nitpicks; security and bugs are still reported
   request_changes_workflow: false # comments only; the maintainer approves
@@ -53,5 +78,9 @@ reviews:
         other event text in run steps, permissions broader than needed, and
         signing or notarization secrets reachable from pull requests or
         written to disk without cleanup.
+# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+### -------- ###
+### | Chat | ###
+### -------- ###
 chat:
   auto_reply: true

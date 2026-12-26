@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-11-10
- Updated:   2026-11-30
+ Updated:   2026-12-23
 
  Purpose:
      -escrow prints the current password for an MDM inventory attribute
@@ -31,6 +31,11 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-23   joshua    Collections at the same moment log the
+                        claude    reveal code once.
+ 4.0.0     2026-12-22   joshua    Device mode: -escrow logs which programs
+                        claude    it gave the reveal code to (never the
+                                  code), once per code and reader.
  4.0.0     2026-11-30   joshua    recipientConfig() / RecipientConfig (was
                         claude    certificateConfig()); the payload goes
                                   through SecretOutput.
@@ -233,13 +238,15 @@ enum Escrow {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         let encoded : Data?
+        var codeMade : String?
         if Reveal.deviceMode {
-            guard let code = Reveal.currentCode() else {
+            guard let item = Reveal.currentItem() else {
                 printEscrowError("no reveal code could be created")
                 exit(1)
             }
+            codeMade = item.created
             encoded = try? encoder.encode(DevicePayload(v: 1, mode: "device", account: Constants.local_admin,
-                revealCode: code, codeSet: RunState.value("revealCodeSet"), expires: isoDate(expires),
+                revealCode: item.password, codeSet: RunState.value("revealCodeSet"), expires: isoDate(expires),
                 rotatesAt: RunState.value("rotatesAt"), verified: verified, host: computerName()))
         } else {
             encoded = try? encoder.encode(Payload(v: 1, account: Constants.local_admin, password: current, set: isoDate(created),
@@ -266,12 +273,45 @@ enum Escrow {
             let output = try config.configured ? pem(envelope(json, recipients: config.recipients), label: "CMS")
                                                : String(decoding: json, as: UTF8.self)
             SecretOutput.write(output)
+            if Reveal.deviceMode { HandOut.log(codeMade: codeMade ?? "unknown") }
             if staged != nil { Staging.noteExported() } else { Staging.noteEscrowRan() }
             exit(0)
         } catch {
             laps_log.print("Unable to encrypt the escrow payload: \(error). The password was NOT printed.", .error)
             printEscrowError("encryption failed: \(error)")
             exit(1)
+        }
+    }
+}
+
+// ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: //
+// -------------------- //
+// | Who was given it | //
+// -------------------- //
+// Device mode: the log line for a reveal code that was collected.           //
+enum HandOut {
+    /// The programs that started macOSLAPS, nearest first, up to launchd:
+    /// "/bin/zsh < /usr/local/jamf/bin/jamf".
+    static var reader : String {
+        var chain : [String] = []
+        var pid = getppid()
+        while pid > 1, chain.count < 10 {
+            var buffer = [CChar](repeating: 0, count: 4096)
+            chain.append(proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 ? String(cString: buffer) : "process \(pid)")
+            var info = proc_bsdinfo()
+            let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+            guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else { break }
+            pid = pid_t(info.pbi_ppid)
+        }
+        return chain.isEmpty ? "launchd" : chain.joined(separator: " < ")
+    }
+
+    /// An MDM runs -escrow at every inventory: log each reader once per code. `codeMade`
+    /// (the code's stamp in the keychain) tells one code from the next.
+    static func log(codeMade: String) {
+        let who = reader
+        RunState.once(who, for: codeMade, in: "codeHandedOut") {
+            laps_log.print("The reveal code for \(Constants.local_admin) was handed out by -escrow to \(who).", .info)
         }
     }
 }

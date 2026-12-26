@@ -1,3 +1,24 @@
+#==============================================================================
+# macOSLAPS | CI | dependabot.yml
+#==============================================================================
+# Version:   4.0.0
+# Author:    Joshua D. Miller, Claude
+# Created:   2026-11-12
+# Updated:   2026-12-23
+#
+# Purpose:
+#     Dependabot: one pull request a month that updates the GitHub Actions
+#     the workflows use.
+#==============================================================================
+# CHANGELOG
+#==============================================================================
+# Version   Date         Author    Description
+# -------   ----------   -------   --------------------------------------------
+# 4.0.0     2026-12-23   joshua    Project header.
+#                        claude
+# 4.0.0     2026-11-12   joshua    New file.
+#                        claude
+#==============================================================================
 version: 2
 updates:
   - package-ecosystem: github-actions

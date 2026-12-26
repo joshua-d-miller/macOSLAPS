@@ -54,9 +54,9 @@ DEADLINE=""   # set when the Mac joins the tailnet
 [ -n "${GH_TOKEN:-}" ] || DEADLINE=$(( $(date +%s) + WAIT ))
 
 # ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
-### ------------------ ###
+### ------------------- ###
 ### | Wait for a mark | ###
-### ------------------ ###
+### ------------------- ###
 ### Prints the computers that joined, once, and their marks as they come.   ###
 seen=""
 mac_seen=0; mac_gone=0
@@ -122,9 +122,9 @@ while :; do
 done
 
 # ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
-### ---------------------- ###
+### --------------------- ###
 ### | What AD now holds | ###
-### ---------------------- ###
+### --------------------- ###
 ### Attribute names only: the values are passwords.                         ###
 ldbsearch -H "$SAM" -b "CN=Computers,$BASEDN" "(objectClass=computer)" \
   sAMAccountName ms-Mcs-AdmPwd ms-Mcs-AdmPwdExpirationTime msLAPS-Password msLAPS-PasswordExpirationTime 2>/dev/null \

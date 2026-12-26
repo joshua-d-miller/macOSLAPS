@@ -17,21 +17,22 @@ Settings go in a configuration profile for the preference domain **`com.joshua-d
 
 ```xml
 <key>Method</key>
-<string>Local</string>              <!-- the built-in default is AD -->
+<string>Local</string>              <!-- the default, auto, is AD on a bound Mac -->
 <key>LocalAdminAccount</key>
 <string>ladmin</string>
 <key>ApprovedAdmins</key>
 <array>
-    <string>group:helpdesk</string>  <!-- anyone else who should stay admin -->
+    <string>group:helpdesk</string>  <!-- anyone else who should be an admin -->
 </array>
 ```
 
-!!! danger "Check `Method` and `ApprovedAdmins` before you deploy"
+!!! warning "Check `Method` before you deploy"
     - `Method` defaults to **`auto`**: `AD` on a Mac bound to Active Directory, `Local` on one that isn't. Set it explicitly if your bound Macs should use `Local`.
-    - **Admin group protection is on by default.** On its first run macOSLAPS removes every admin except the managed account, `root`, the accounts in `ApprovedAdmins` and the admin your MDM created during enrollment. If your users are admins on purpose, add them, or set `AdminGroupPolicy` to `report`. Read [Admin group protection](admin-group.md).
+    - **Other admins are only listed,** in `-status` and the log. To have macOSLAPS remove every admin that isn't in `ApprovedAdmins`, set `AdminGroupPolicy` to `auto`. Read [Admin group protection](admin-group.md) first.
 
 Tools for building the profile:
 
+- **[Profile builder](profile-builder.md)**, on this site: answer a few questions and download a `.mobileconfig` or a Jamf Pro schema.
 - **Jamf Pro:** upload the [custom schema](https://github.com/joshua-d-miller/macOSLAPS/blob/main/Profile%20Manifests/com.joshua-d-miller.macoslaps.json) under Application & Custom Settings.
 - **iMazing Profile Editor** and other editors: the [ProfileManifests manifest](https://github.com/joshua-d-miller/macOSLAPS/blob/main/Profile%20Manifests/com.joshua-d-miller.macoslaps.plist).
 - **Anything else:** start from the [example plist](https://github.com/joshua-d-miller/macOSLAPS/blob/main/PLIST%20Example/com.joshua-d-miller.macoslaps.plist).
@@ -50,7 +51,7 @@ See [secureToken and FileVault](secure-token.md) for why.
 
 ## 3. Allow the background items (recommended)
 
-macOSLAPS installs two LaunchDaemons and a LaunchAgent. Without a profile, macOS shows users a "Background Items Added" notification. A **Managed Login Items** (Service Management) profile with team identifier **`9UYK4F9BSM`** covers all three and keeps users from turning them off.
+macOSLAPS installs two LaunchDaemons and a LaunchAgent. Without a profile, macOS shows users a "Background Items Added" notification. A **Managed Login Items** (Service Management) profile with team identifier **`9UYK4F9BSM`** covers all three and keeps users from turning them off. A `.mobileconfig` from the [profile builder](profile-builder.md) already includes it.
 
 ## 4. Install the package
 

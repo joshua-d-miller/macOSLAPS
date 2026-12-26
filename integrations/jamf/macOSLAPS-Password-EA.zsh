@@ -5,7 +5,8 @@
 ===============================================================================
  Version:   4.0.0
  Author:    James Smith, Joshua D. Miller, Claude
- Updated:   2026-11-17
+ Created:   2022-03-19
+ Updated:   2026-12-22
 
  Purpose:
      Jamf Pro extension attribute (String) with the local admin's current
@@ -23,6 +24,9 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-22   joshua    Tries three times, and reports an error
+                        claude    instead of nothing: Jamf Pro would store
+                                  an empty value.
  4.0.0     2026-11-17   joshua    Moved here from Jamf Extension Attributes/
                         claude    (Password Only.zsh).
  4.0.0     2026-11-11   joshua    Reads macOSLAPS 4.0 with -escrow (or -status
@@ -55,8 +59,8 @@ SYSTEM_KEYCHAIN=/Library/Keychains/System.keychain
 ### macOSLAPS 4.0 prints JSON with -escrow (or a CMS block when             ###
 ### EscrowCertificates is set). Older releases only have -getPassword,      ###
 ### which copies the password to a temporary keychain item; a second, plain ###
-### run removes that copy again. Sets PASSWORD, PENDING, EXPIRATION and     ###
-### CMS.                                                                    ###
+### run removes that copy again. Sets PASSWORD, PENDING, EXPIRATION, CMS    ###
+### and ERROR.                                                              ###
 json_value () {
     ## plutil prints "Could not extract value" on stdout on some macOS versions ##
     local value
@@ -70,12 +74,26 @@ iso_to_local () {
 has_flag () {
     "$LAPS" -help 2>/dev/null | /usr/bin/grep -q -- "$1"
 }
+### Jamf Pro stores whatever this prints over the last value, so -escrow    ###
+### gets three tries before an error is reported.                           ###
+escrow () {
+    local out try
+    for try in 1 2 3
+    do
+        out=$("$LAPS" -escrow 2>/dev/null)
+        case "$out" in
+            -----BEGIN*END\ CMS-----|\{*\"password\":*\}|\{*\"revealCode\":*\}) break ;;
+        esac
+        (( try < 3 )) && /bin/sleep 3
+    done
+    /usr/bin/printf '%s' "$out"
+}
 read_escrow () {
-    PASSWORD="" PENDING="" EXPIRATION="" CMS=""
+    PASSWORD="" PENDING="" EXPIRATION="" CMS="" ERROR=""
     if has_flag -escrow
     then
         local out
-        out=$("$LAPS" -escrow 2>/dev/null)
+        out=$(escrow)
         if [[ "$out" == -----BEGIN* ]]
         then
             CMS="$out"
@@ -84,6 +102,9 @@ read_escrow () {
         PASSWORD=$(json_value password "$out")
         PENDING=$(json_value pending "$out")
         EXPIRATION=$(iso_to_local "$(json_value expires "$out")")
+        ERROR=$(json_value error "$out")
+        [[ -n "$ERROR" ]] || ERROR=$(json_value status "$out")
+        [[ -n "$(json_value revealCode "$out")" ]] && ERROR="device mode, use macOSLAPS-Escrow-EA.zsh"
         return
     fi
     ## macOSLAPS 3.1 - 4.0.0 (845) ##
@@ -102,8 +123,8 @@ read_escrow () {
 ### -------- ###
 ### | Main | ###
 ### -------- ###
-### Nothing installed: say so. No password: print nothing, so Jamf keeps    ###
-### the last value it has rather than storing an empty one.                 ###
+### Nothing installed or no password: say so. Printing nothing would store  ###
+### an empty value in Jamf Pro.                                             ###
 if [[ ! -x "$LAPS" ]]
 then
     /bin/echo "<result>Not Installed</result>"
@@ -118,5 +139,7 @@ then
     RESULT="| Password: $PASSWORD |"
     [[ -n "$PENDING" ]] && RESULT="$RESULT Pending: $PENDING |"
     /usr/bin/printf '%s\n' "<result>$RESULT</result>"
+else
+    /usr/bin/printf '%s\n' "<result>| Error: ${ERROR:-macOSLAPS gave no password} |</result>"
 fi
 exit 0

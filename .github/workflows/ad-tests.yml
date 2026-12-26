@@ -1,12 +1,40 @@
+#==============================================================================
+# macOSLAPS | CI | ad-tests.yml
+#==============================================================================
+# Version:   4.0.0
+# Author:    Joshua D. Miller, Claude
+# Created:   2026-11-12
+# Updated:   2026-12-23
+#
+# Purpose:
+#     Stage 1 of the AD tests: a throwaway Samba AD domain controller with
+#     the legacy LAPS schema and the Windows LAPS schema. Checks the
+#     domain itself: a computer can write its own LAPS attributes, admins
+#     can read them, ordinary users can't.
+#     Stage 2, a macOS runner that joins the domain over Tailscale and
+#     runs macOSLAPS in AD mode, is in build.yml (jobs ad-dc and ad-mac),
+#     because it needs the package that workflow builds.
+#==============================================================================
+# CHANGELOG
+#==============================================================================
+# Version   Date         Author    Description
+# -------   ----------   -------   --------------------------------------------
+# 4.0.0     2026-12-23   joshua    Project header and section style.
+#                        claude
+# 4.0.0     2026-11-22   joshua    A new push cancels the pull request's older
+#                        claude    run.
+# 4.0.0     2026-11-14   joshua    Skips documentation-only changes.
+#                        claude
+# 4.0.0     2026-11-12   joshua    New file.
+#                        claude
+#==============================================================================
 name: AD Tests
 
-# Throwaway Samba AD domain controller with the legacy LAPS schema and the
-# Windows LAPS schema. Stage 1 checks the domain itself (a computer can write
-# its own LAPS attributes, admins can read them, ordinary users can't).
-# Stage 2, a macOS runner that joins the domain over Tailscale and runs
-# macOSLAPS in AD mode, is in build.yml (jobs ad-dc and ad-mac), because it
-# needs the package that workflow builds.
-
+# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+### ------------ ###
+### | Triggers | ###
+### ------------ ###
+### When it runs.                                                           ###
 on:
   push:
     branches: [main]
@@ -21,8 +49,13 @@ on:
       - '.github/scripts/gen-settings-doc.py'
   workflow_dispatch:
 
-# A new push to a pull request cancels that PR's older run, so superseded runs
-# don't hold the macOS runners. Pushes to main, tags and releases always finish.
+# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+### --------------------- ###
+### | One run at a time | ###
+### --------------------- ###
+### A new push to a pull request cancels that PR's older run, so superseded ###
+### runs don't hold the macOS runners. Pushes to main, tags and releases    ###
+### always finish.                                                          ###
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -30,6 +63,11 @@ concurrency:
 permissions:
   contents: read
 
+# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+### --------------------------- ###
+### | Samba domain controller | ###
+### --------------------------- ###
+### Provision it, then check the attributes and who may use them.           ###
 jobs:
   samba-dc:
     runs-on: ubuntu-24.04

@@ -9,6 +9,8 @@
 .github/scripts/upgrade-test.sh                     # upgrade from 845
 .github/workflows/build.yml                         # signs the migration helper; copyright credit
 docs/credits.md                                     # credit to Penn State
+docs/javascripts/profile-builder.js                 # converts 3.x profiles
+docs/profile-builder.md                             # says when to remove the 3.x profile
 docs/settings.md                                    # says the legacy domain still works
 docs/troubleshooting.md                             # the legacy settings domain
 docs/upgrading.md                                   # explains the identifier move
@@ -25,4 +27,5 @@ packaging/daemon-scripts/preinstall                 # removes the old LaunchDaem
 packaging/uninstall.sh                              # removes old installs
 PLIST Example/com.joshua-d-miller.macoslaps.plist   # says the legacy domain still works
 PLIST Example/edu.psu.macoslaps.plist               # the legacy example itself
+Tests/ProfileBuilderTests/test.js                   # converts 3.x profiles
 README.md                                           # history and credit to Penn State

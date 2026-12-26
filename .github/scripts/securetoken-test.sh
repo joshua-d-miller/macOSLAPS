@@ -92,9 +92,9 @@ sysadminctl -secureTokenStatus runner 2>&1 | grep -q ENABLED || skip "runner has
 pass "runner holds a secureToken and its password is known"
 
 # ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
-### ------------------------------------------ ###
+### ------------------------------------------- ###
 ### | A token holder with FileVault, for real | ###
-### ------------------------------------------ ###
+### ------------------------------------------- ###
 installer -pkg "$PKG" -target / >/dev/null || { echo "::error::install failed"; exit 1; }
 pass "installed $(basename "$PKG")"
 # The scheduled check must not rotate in the middle of the test.
@@ -141,9 +141,9 @@ defaults write "$DOM" ApprovedAdmins -array "${APPROVED[@]}"
 unset MACOSLAPS_TEST_ASSUME_SECURETOKEN MACOSLAPS_TEST_SECURETOKEN
 
 # ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
-### ------------------------------- ###
+### ---------------------------------- ###
 ### | A wrong FirstPass fails closed | ###
-### ------------------------------- ###
+### ---------------------------------- ###
 echo "---- Wrong FirstPass"
 if printf '%s\n' 'Not-The-Password-0000' | "$LAPS" -firstPass - -resetPassword >/dev/null 2>&1; then
   fail "a wrong FirstPass rotated a secureToken account"
@@ -177,9 +177,9 @@ P2=$(stored); [ -n "$P2" ] && echo "::add-mask::$P2"
 check_rotation "second rotation" "$P2" "$P1"
 
 # ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
-### --------------------------- ###
+### ----------------------------- ###
 ### | Something else changes it | ###
-### --------------------------- ###
+### ----------------------------- ###
 ### Changed with the old password (as another tool would): macOSLAPS must   ###
 ### stop, not reset, so the token and FileVault keep the outside password.  ###
 echo "---- Outside change"

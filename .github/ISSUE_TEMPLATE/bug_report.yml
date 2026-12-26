@@ -1,3 +1,25 @@
+#==============================================================================
+# macOSLAPS | GitHub | ISSUE_TEMPLATE/bug_report.yml
+#==============================================================================
+# Version:   4.0.0
+# Author:    Joshua D. Miller, Claude
+# Created:   2026-11-12
+# Updated:   2026-12-23
+#
+# Purpose:
+#     The bug report form on GitHub.
+#==============================================================================
+# CHANGELOG
+#==============================================================================
+# Version   Date         Author    Description
+# -------   ----------   -------   --------------------------------------------
+# 4.0.0     2026-12-23   joshua    Project header.
+#                        claude
+# 4.0.0     2026-12-14   joshua    Where 4.0 keeps its log.
+#                        claude
+# 4.0.0     2026-11-12   joshua    New file.
+#                        claude
+#==============================================================================
 name: Bug report
 description: Something isn't working as expected
 labels: [bug]

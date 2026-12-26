@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-12-14
- Updated:   2026-12-14
+ Updated:   2026-12-23
 
  Purpose:
      What -status reports and what it means, without reading the Mac:
@@ -20,6 +20,10 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-23   joshua    With an elevation tool, the way to remove
+                        claude    other admins is enforce, not auto.
+ 4.0.0     2026-12-22   joshua    firstPassWorks: -status -v tests FirstPass
+                        claude    before the first rotation.
  4.0.0     2026-12-14   joshua    New file: moved from Status.swift; the
                         claude    verdict (protected, setting up before the
                                   first run for up to 24 hours after
@@ -53,6 +57,9 @@ struct StatusReport: Codable {
     /// True when the account's password is still the FirstPass from the configuration,
     /// i.e. a known, shared password that local users can read from the profile.
     var passwordIsFirstPass: Bool?
+    /// -status -v only: whether FirstPass is the account's current password, tested before
+    /// the first rotation. Nil when it wasn't tested or Open Directory gave no answer.
+    var firstPassWorks: Bool?
     var lastRotation: String?
     var expires: String?
     var escrow: String
@@ -188,6 +195,14 @@ enum StatusChecks {
                  "The account and keychain disagree. Reset the account and run macOSLAPS -firstPass <password>.")
             info("Last rotation: \(report.lastRotation ?? "unknown")   Expires: \(report.expires ?? "unknown")")
         }
+        if let works = report.firstPassWorks {
+            if works || report.secureToken != false {
+                line(works, "FirstPass is \(report.account)'s current password (needed for the first rotation)",
+                     "The first rotation will fail. Set FirstPass to the account's current password, or run macOSLAPS -rotate -currentPassword -.")
+            } else {
+                warn("FirstPass is not \(report.account)'s current password. The account has no secureToken, so the first rotation resets it instead.")
+            }
+        }
         if report.passwordIsFirstPass == true {
             line(false, "\(report.account)'s password has been rotated away from FirstPass",
                  "The account still uses the FirstPass from the configuration, which local users can read. Run macOSLAPS -resetPassword and remove FirstPass from the profile.")
@@ -233,9 +248,14 @@ enum StatusChecks {
             line(true, "Only approved accounts are admins (AdminGroupPolicy \(report.adminGroupPolicy))")
         } else {
             let enforced = report.adminGroupPolicy == "enforce" || (report.adminGroupPolicy == "auto" && report.elevationTool == nil)
-            line(false, "Admins not in ApprovedAdmins: \(report.unapprovedAdmins.joined(separator: ", "))",
-                 enforced ? "They are removed on the next run. Add them to ApprovedAdmins to keep them."
-                          : "Not removed (\(report.elevationTool.map { "\($0) is installed" } ?? "AdminGroupPolicy report")). Add them to ApprovedAdmins, or remove them.")
+            let text = "Admins not in ApprovedAdmins: \(report.unapprovedAdmins.joined(separator: ", "))"
+            if enforced {
+                line(false, text, "They are removed on the next run. Add them to ApprovedAdmins to keep them.")
+            } else if report.adminGroupPolicy == "report" {
+                warn("\(text). Not removed (AdminGroupPolicy report). To have macOSLAPS remove them, set AdminGroupPolicy to \(report.elevationTool.map { "enforce (with auto, \($0) prevents it)" } ?? "auto").")
+            } else {
+                warn("\(text). Not removed (\(report.elevationTool ?? "an elevation tool") is installed).")
+            }
         }
         if let demoted = report.demotedAdmins?.suffix(3), !demoted.isEmpty {
             info("Recently removed from the admin group: \(demoted.joined(separator: "; "))")

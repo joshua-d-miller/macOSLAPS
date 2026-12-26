@@ -16,7 +16,7 @@
     - your MDM's inventory, in plain text or encrypted to your admins' certificates;
     - only on the Mac, revealed by a technician with a one-time code from your MDM ([device mode](retrieval/device-mode.md));
     - the computer object in Active Directory.
-- **Keeps the admin group clean.** By default it removes admins you haven't approved, with safety rails so a Mac is never left without a working admin. See [Admin group protection](admin-group.md).
+- **Keeps the admin group clean.** It lists admins you haven't approved and, if you turn that on, removes them, with safety rails so a Mac is never left without a working admin. See [Admin group protection](admin-group.md).
 - **Handles secureToken and FileVault accounts** safely. See [secureToken and FileVault](secure-token.md).
 
 ## Device mode at a glance

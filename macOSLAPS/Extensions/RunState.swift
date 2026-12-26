@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-11-10
- Updated:   2026-11-17
+ Updated:   2026-12-23
 
  Purpose:
      Non-secret state kept between runs in /var/db/macoslaps/state.plist:
@@ -17,6 +17,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-23   joshua    once(): something done a single time, even
+                        claude    by several runs at the same moment.
  4.0.0     2026-11-17   joshua    Moved from Reporting.swift, unchanged,
                         claude    with isoDate.
 ===============================================================================
@@ -74,13 +76,20 @@ enum RunState {
     /// can't write back a stale copy over another's change.
     private static func update(_ change: (inout [String: Any]) -> Void) {
         guard getuid() == 0 else { return }
+        locked("state") {
+            var dict = load()
+            change(&dict)
+            save(dict)
+        }
+    }
+    /// Runs `body` while holding the named lock. Not reentrant: `body` must not take the
+    /// same lock again.
+    static func locked<T>(_ name: String, _ body: () -> T) -> T {
         try? FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        let lock = open(directory + "/.state.lock", O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+        let lock = open(directory + "/.\(name).lock", O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
         if lock >= 0 { flock(lock, LOCK_EX) }
         defer { if lock >= 0 { flock(lock, LOCK_UN); close(lock) } }
-        var dict = load()
-        change(&dict)
-        save(dict)
+        return body()
     }
 
     // MARK: Generic values (used by Staging)
@@ -95,6 +104,22 @@ enum RunState {
         }
         // The menu bar agent follows the deadline through a world-readable copy.
         if values["rotatesAt"] != nil || remove.contains("rotatesAt") { Reveal.publishDeadline() }
+    }
+
+    /// Runs `action` unless the list `key` already has `who` for `item`, then adds it. Only
+    /// the ten latest items are kept, with everyone in them. All under the lock, so runs at
+    /// the same moment can't both do it. `action` must not use RunState.
+    static func once(_ who: String, for item: String, in key: String, _ action: () -> Void) {
+        update { d in
+            let entry = "\(item)\t\(who)", done = d[key] as? [String] ?? []
+            guard !done.contains(entry) else { return }
+            action()
+            func itemOf(_ entry: String) -> Substring { entry.prefix { $0 != "\t" } }
+            let all = done + [entry]
+            var latest : [Substring] = []
+            for item in all.reversed().map(itemOf) where !latest.contains(item) { latest.append(item) }
+            d[key] = all.filter { latest.prefix(10).contains(itemOf($0)) }
+        }
     }
 
     // MARK: Last run
@@ -168,9 +193,9 @@ enum RunState {
 }
 
 // ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: //
-// ---------------- //
+// ----------------- //
 // | Date for JSON | //
-// ---------------- //
+// ----------------- //
 // Keychain dates as ISO 8601 with the time zone offset.                     //
 /// Converts a macOSLAPS date ("yyyy-MM-dd HH:mm:ss", local time, as stored in the keychain
 /// comment) to ISO 8601 with the time zone offset for JSON output. Unparseable → as is.

@@ -1,15 +1,43 @@
+#==============================================================================
+# macOSLAPS | CI | retry-runners.yml
+#==============================================================================
+# Version:   4.0.0
+# Author:    Joshua D. Miller, Claude
+# Created:   2026-12-01
+# Updated:   2026-12-23
+#
+# Purpose:
+#     GitHub cancels a job that no runner picks up within about 20 minutes
+#     ("The job was not acquired by Runner … due to capacity constraints",
+#     most often on macOS). That isn't a test result, so when a Build &
+#     Test or CodeQL run ends with such a job, this waits for capacity to
+#     come back and re-runs the failed jobs, up to 6 attempts in all,
+#     waiting longer each time (5, 10, 15, 20, 25 minutes). Re-runs also
+#     move ad-mac and CodeQL to Intel runners, a separate pool (the
+#     runs-on in build.yml and codeql.yml). Runs whose jobs failed for any
+#     other reason are left alone, as are runs on a commit that is no
+#     longer the head of its branch.
+#==============================================================================
+# CHANGELOG
+#==============================================================================
+# Version   Date         Author    Description
+# -------   ----------   -------   --------------------------------------------
+# 4.0.0     2026-12-23   joshua    Project header and section style.
+#                        claude
+# 4.0.0     2026-12-22   joshua    A retried AD test gets its RODC back.
+#                        claude
+# 4.0.0     2026-12-15   joshua    One mac-tests job to retry.
+#                        claude
+# 4.0.0     2026-12-01   joshua    New file.
+#                        claude
+#==============================================================================
 name: Retry jobs that got no runner
 
-# GitHub cancels a job that no runner picks up within about 20 minutes ("The
-# job was not acquired by Runner … due to capacity constraints", most often
-# on macOS). That isn't a test result, so when a Build & Test or CodeQL run
-# ends with such a job, this waits for capacity to come back and re-runs the
-# failed jobs, up to 6 attempts in all, waiting longer each time (5, 10, 15,
-# 20, 25 minutes). Re-runs also move the macos-26 jobs to Intel runners, a separate
-# pool (the runs-on in build.yml and codeql.yml). Runs whose jobs failed for any other
-# reason are left alone, as are runs on a commit that is no longer the head
-# of its branch.
-
+# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+### ------------ ###
+### | Triggers | ###
+### ------------ ###
+### When a Build & Test or CodeQL run ends.                                 ###
 on:
   workflow_run:
     workflows: ["Build & Test", "CodeQL"]
@@ -19,6 +47,11 @@ permissions:
   actions: write # to re-run the jobs
   checks: read   # to read why a job was cancelled
 
+# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+### --------- ###
+### | Retry | ###
+### --------- ###
+### Only for jobs that never got a runner.                                  ###
 jobs:
   retry:
     if: >-

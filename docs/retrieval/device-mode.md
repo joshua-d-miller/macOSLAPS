@@ -57,7 +57,7 @@ The code is never accepted on the command line, where other processes could see 
 
 ## Notifications
 
-An MDM **Notifications** payload for the bundle identifier `com.joshua-d-miller.macoslaps` can pre-approve the notifications, so users aren't asked.
+An MDM **Notifications** payload for the bundle identifier `com.joshua-d-miller.macoslaps` can turn the notifications on or off, so users aren't asked. The [profile builder](../profile-builder.md) adds it. Without notifications, the menu bar countdown still shows the time left.
 
 ## With Active Directory
 

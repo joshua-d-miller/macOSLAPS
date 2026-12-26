@@ -1,17 +1,43 @@
+#==============================================================================
+# macOSLAPS | CI | docs.yml
+#==============================================================================
+# Version:   4.0.0
+# Author:    Joshua D. Miller, Claude
+# Created:   2026-11-12
+# Updated:   2026-12-23
+#
+# Purpose:
+#     Builds the documentation site from docs/ with Zensical and publishes
+#     it to GitHub Pages: https://joshua-d-miller.com/macOSLAPS/
+#     Every run checks that docs/settings.md matches the profile manifest,
+#     that the profile builder's tests pass and that the site builds
+#     without warnings (broken links, missing anchors). Pushes to main and
+#     the 4.0 branch publish; pull requests only check.
+#
+# Setup:
+#     Once, in the repository: Settings → Pages → Source: GitHub Actions.
+#     While 4.0 is on ci/github-actions-build, also allow that branch and
+#     main under Settings → Environments → github-pages → Deployment
+#     branches.
+#==============================================================================
+# CHANGELOG
+#==============================================================================
+# Version   Date         Author    Description
+# -------   ----------   -------   --------------------------------------------
+# 4.0.0     2026-12-23   joshua    Project header and section style.
+#                        claude
+# 4.0.0     2026-12-22   joshua    Runs the profile builder's tests.
+#                        claude
+# 4.0.0     2026-11-12   joshua    New file.
+#                        claude
+#==============================================================================
 name: Docs
 
-# Builds the documentation site from docs/ with Zensical and publishes it to
-# GitHub Pages: https://joshua-d-miller.com/macOSLAPS/
-#
-# Every run checks that docs/settings.md matches the profile manifest and
-# that the site builds without warnings (broken links, missing anchors).
-# Pushes to main and the 4.0 branch publish; pull requests only check.
-#
-# One-time setup in the repository: Settings → Pages → Source: GitHub
-# Actions. While 4.0 is on ci/github-actions-build, also allow that branch
-# and main under Settings → Environments → github-pages → Deployment
-# branches.
-
+# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+### ------------ ###
+### | Triggers | ###
+### ------------ ###
+### When it runs.                                                           ###
 on:
   push:
     branches: [main, ci/github-actions-build]
@@ -19,6 +45,7 @@ on:
       - 'docs/**'
       - 'zensical.toml'
       - 'Profile Manifests/**'
+      - 'Tests/ProfileBuilderTests/**'
       - '.github/scripts/gen-settings-doc.py'
       - '.github/workflows/docs.yml'
   pull_request:
@@ -26,6 +53,7 @@ on:
       - 'docs/**'
       - 'zensical.toml'
       - 'Profile Manifests/**'
+      - 'Tests/ProfileBuilderTests/**'
       - '.github/scripts/gen-settings-doc.py'
       - '.github/workflows/docs.yml'
   workflow_dispatch:
@@ -33,11 +61,21 @@ on:
 permissions:
   contents: read
 
+# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+### --------------------- ###
+### | One run at a time | ###
+### --------------------- ###
+### A publish in progress always finishes.                                  ###
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
+  # ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+  ### ------------------- ###
+  ### | Check and build | ###
+  ### ------------------- ###
+  ### Pull requests stop after this job.                                    ###
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -48,6 +86,8 @@ jobs:
           python-version: '3.x'
       - name: Settings page matches the profile manifest
         run: python3 .github/scripts/gen-settings-doc.py --check
+      - name: Profile builder tests
+        run: node --test Tests/ProfileBuilderTests/test.js
       - name: Build the site
         run: |
           pip install zensical
@@ -56,6 +96,11 @@ jobs:
         with:
           path: site
 
+  # ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+  ### ----------- ###
+  ### | Publish | ###
+  ### ----------- ###
+  ### To GitHub Pages.                                                      ###
   deploy:
     if: github.event_name != 'pull_request'
     needs: build

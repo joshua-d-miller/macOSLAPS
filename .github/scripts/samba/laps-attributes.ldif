@@ -1,3 +1,31 @@
+#==============================================================================
+# macOSLAPS | CI | AD | laps-attributes.ldif
+#==============================================================================
+# Version:   4.0.0
+# Author:    Joshua D. Miller, Claude
+# Created:   2026-11-12
+# Updated:   2026-12-23
+#
+# Purpose:
+#     The four LAPS attributes for the test domain's schema: legacy LAPS
+#     (ms-Mcs-AdmPwd, ms-Mcs-AdmPwdExpirationTime) and Windows LAPS
+#     (msLAPS-Password, msLAPS-PasswordExpirationTime), as Microsoft
+#     publishes them. provision-dc.sh fills in the schema's DN and adds
+#     them.
+#==============================================================================
+# CHANGELOG
+#==============================================================================
+# Version   Date         Author    Description
+# -------   ----------   -------   --------------------------------------------
+# 4.0.0     2026-12-23   joshua    Project header and section style.
+#                        claude
+# 4.0.0     2026-11-12   joshua    New file.
+#                        claude
+#==============================================================================
+# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+### --------------- ###
+### | Legacy LAPS | ###
+### --------------- ###
 dn: CN=ms-Mcs-AdmPwd,@SCHEMA@
 objectClass: top
 objectClass: attributeSchema
@@ -24,6 +52,10 @@ searchFlags: 0
 isMemberOfPartialAttributeSet: FALSE
 description: Local Administrator Password Expiry Time Parameter
 
+# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+### ---------------- ###
+### | Windows LAPS | ###
+### ---------------- ###
 dn: CN=ms-LAPS-Password,@SCHEMA@
 objectClass: top
 objectClass: attributeSchema

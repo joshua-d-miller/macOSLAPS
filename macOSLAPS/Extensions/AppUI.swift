@@ -5,7 +5,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-11-12
- Updated:   2026-12-14
+ Updated:   2026-12-22
 
  Purpose:
      The macOSLAPS app: the window a technician uses to reveal the
@@ -30,6 +30,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-22   joshua    A passphrase wraps instead of being cut
+                        claude    off.
  4.0.0     2026-12-14   joshua    Escrow mode: a status window (protected /
                         claude    needs IT), the -status -v checks under
                                   Details, Export Report… saves -status.
@@ -312,6 +314,7 @@ struct MainView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(pw).font(.system(size: 26, weight: .semibold, design: .monospaced))
                 .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)   // a passphrase takes two or three lines
                 .accessibilityLabel(AppUI.t("Password: %@", AppUI.phonetic(pw)))
             if model.showPhonetic {
                 Text(AppUI.phonetic(pw)).font(.callout).foregroundColor(.secondary)

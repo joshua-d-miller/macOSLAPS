@@ -1,3 +1,24 @@
+#==============================================================================
+# macOSLAPS | CI | AD | laps-computer-class.ldif
+#==============================================================================
+# Version:   4.0.0
+# Author:    Joshua D. Miller, Claude
+# Created:   2026-11-12
+# Updated:   2026-12-23
+#
+# Purpose:
+#     Allows the four LAPS attributes on computer objects in the test
+#     domain. provision-dc.sh applies it after laps-attributes.ldif.
+#==============================================================================
+# CHANGELOG
+#==============================================================================
+# Version   Date         Author    Description
+# -------   ----------   -------   --------------------------------------------
+# 4.0.0     2026-12-23   joshua    Project header.
+#                        claude
+# 4.0.0     2026-11-12   joshua    New file.
+#                        claude
+#==============================================================================
 dn: CN=Computer,@SCHEMA@
 changetype: modify
 add: mayContain

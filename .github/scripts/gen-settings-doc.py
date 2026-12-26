@@ -6,7 +6,7 @@
  Version:   4.0.0
  Author:    Joshua D. Miller, Claude
  Created:   2026-11-12
- Updated:   2026-11-22
+ Updated:   2026-12-22
 
  Purpose:
      Writes docs/settings.md, the settings reference on the docs site,
@@ -22,6 +22,8 @@
 ===============================================================================
  Version   Date         Author    Description
  -------   ----------   -------   --------------------------------------------
+ 4.0.0     2026-12-22   joshua    PassphraseWords.
+                        claude
  4.0.0     2026-11-22   joshua    Section for AllowRead and AllowNewPassword.
                         claude
  4.0.0     2026-11-12   joshua    New file. Repository links point at main
@@ -34,12 +36,12 @@ import pathlib
 import re
 import sys
 
-# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
 # ------------ #
 # | Sections | #
 # ------------ #
-# Which keys go under which heading, in manifest order. A key missing     #
-# here fails the run, so a new setting can't be left off the page.        #
+# Which keys go under which heading, in manifest order. A key missing         #
+# here fails the run, so a new setting can't be left off the page.            #
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SCHEMA = ROOT / "Profile Manifests" / "com.joshua-d-miller.macoslaps.json"
 PAGE = ROOT / "docs" / "settings.md"
@@ -48,8 +50,8 @@ SECTIONS = [
     ("Account and method", ["LocalAdminAccount", "Method",
                             "DaysTillExpiration", "FirstPass",
                             "RemoveKeychain"]),
-    ("Password", ["PasswordStyle", "PasswordLength", "PasswordGrouping",
-                  "PasswordSeparator", "RemovePassChars", "ExclusionSets",
+    ("Password", ["PasswordStyle", "PassphraseWords", "PasswordLength",
+                  "PasswordGrouping", "PasswordSeparator", "RemovePassChars", "ExclusionSets",
                   "PasswordRequirements"]),
     ("Escrow and inventory", ["EscrowCertificates", "StagedRotation",
                               "EscrowConfirmations", "InventoryHook",
@@ -65,11 +67,11 @@ SECTIONS = [
 ]
 
 
-# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
 # -------------- #
 # | Formatting | #
 # -------------- #
-# One table row per key: name, type, default, allowed values, meaning.    #
+# One table row per key: name, type, default, allowed values, meaning.        #
 def type_of(prop):
     kind = prop["type"]
     if kind == "array":
@@ -161,11 +163,11 @@ def render():
     return "\n".join(out)
 
 
-# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
+# ::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::::: #
 # -------- #
 # | Main | #
 # -------- #
-# Write the page, or with --check compare it with the committed one.      #
+# Write the page, or with --check compare it with the committed one.          #
 if __name__ == "__main__":
     page = render()
     if "--check" in sys.argv:
