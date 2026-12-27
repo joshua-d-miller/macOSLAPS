@@ -4,6 +4,10 @@
 
 **macOSLAPS rotates the password of a local administrator account on your Macs to a random value, on a schedule, and keeps it where IT can get it.** It works with any MDM (Jamf Pro, Intune, Workspace ONE, Iru, Mosyle and others) and with Active Directory.
 
+[Build your profile](profile-builder.md){ .md-button .md-button--primary } [Get started](getting-started.md){ .md-button }
+
+The profile builder makes the settings file for your MDM from a few questions, or converts the one you use with 3.x.
+
 !!! warning "4.0 is a prerelease"
     These pages describe **macOSLAPS 4.0**, which is in prerelease testing. Try it on non-production Macs first, and read [Upgrading from 3.x](upgrading.md) before you install it over an earlier version. Feedback is welcome in **#laps** on [MacAdmins Slack](https://macadmins.org) or as a [GitHub issue](https://github.com/joshua-d-miller/macOSLAPS/issues). The [testing guide](testing.md) lists what most needs testing.
 
@@ -44,6 +48,7 @@ The password keeps working for a few hours, counted down in the menu bar, and th
 | New to macOSLAPS | [Get started](getting-started.md) |
 | Upgrading from 3.x or 4.0.0 (845) | [Upgrading from 3.x](upgrading.md) |
 | Choosing how IT gets the password | [Getting the password](retrieval/index.md) |
+| Making a profile, or converting one from 3.x | [Profile builder](profile-builder.md) |
 | Setting up your MDM | [MDM setup](mdm.md) and the [settings reference](settings.md) |
 | Testing the prerelease | [Testing 4.0](testing.md) |
 | Fixing a Mac | [Troubleshooting](troubleshooting.md) |
